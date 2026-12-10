@@ -20,7 +20,7 @@ test('patched matching keeps both legacy callable and modern named interfaces',(
 });
 
 test('upstream patched matcher bounds globparts amplification',()=>{
-  const script=`const mm=require(${JSON.stringify(require.resolve('minimatch-core'))});const pattern='a/'+ '**/../'.repeat(24)+'z';new mm.Minimatch(pattern,{optimizationLevel:2}).match('a/z');`;
+  const script=`const mm=require(${JSON.stringify(createRequire(require.resolve('minimatch')).resolve('minimatch-core'))});const pattern='a/'+ '**/../'.repeat(24)+'z';new mm.Minimatch(pattern,{optimizationLevel:2}).match('a/z');`;
   const result=spawnSync(process.execPath,['-e',script],{timeout:3000,encoding:'utf8'});
   assert.equal(result.error,undefined);assert.equal(result.status,0,result.stderr);
 });

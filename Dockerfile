@@ -1,4 +1,4 @@
-FROM node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS ui-build
+FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75 AS ui-build
 
 WORKDIR /build
 COPY public ./public
@@ -6,12 +6,13 @@ COPY scripts ./scripts
 COPY src/cli-locale.mjs ./src/cli-locale.mjs
 RUN node scripts/build-dashboard-ui.mjs
 
-FROM node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS runtime
+FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75 AS runtime
 
 # The runtime uses Node.js directly and has no npm dependencies. Remove the
 # bundled package managers so their unused dependency trees are not shipped.
 RUN apk upgrade --no-cache \
     && apk add --no-cache 'musl>=1.2.6-r3' 'musl-utils>=1.2.6-r3' \
+       'busybox>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /usr/local/bin/yarn /usr/local/bin/yarnpkg
