@@ -228,6 +228,34 @@ export async function readQuotaCalls(database, owner, from, to, consume) {
     }
 }
 
+// The dashboard derives its forecast from quota observations. Its cost and
+// token charts need only dated calls inside the selected half-open week.
+export async function readQuotaWeek(database, owner, nodes, start, end) {
+  await migrateLegacySessions(database, owner);
+  const calls = [];
+  const pageSize = 1024;
+  for (const node of nodes) {
+    if (node.revokedAt) continue;
+    let cursor = null;
+    for (;;) {
+      const {results} = await database.prepare(`SELECT c.timestamp_ms, c.session_id, c.rowid AS cursor_id,
+        c.timestamp, c.model, c.effort, c.service_tier, c.input_tokens, c.cached_input_tokens,
+        c.output_tokens, c.reasoning_output_tokens, c.total_tokens, c.cache_write_input_tokens
+        FROM usage_calls c INDEXED BY usage_calls_node_time JOIN mesh_nodes n ON n.id=c.node_id
+        WHERE n.owner_id=? AND n.revoked_at IS NULL AND c.node_id=?
+        AND c.timestamp_ms>=? AND c.timestamp_ms<?
+        ${cursor ? 'AND (c.timestamp_ms,c.session_id,c.rowid)>(?,?,?)' : ''}
+        ORDER BY c.timestamp_ms,c.session_id,c.rowid LIMIT ${pageSize}`)
+        .bind(owner, node.id, cursor ? cursor[0] : start, end, ...(cursor || [])).all();
+      for (const row of results) calls.push(callFromRow(row));
+      if (results.length < pageSize) break;
+      const last = results.at(-1);
+      cursor = [last.timestamp_ms, last.session_id, last.cursor_id];
+    }
+  }
+  return calls;
+}
+
 // Forecast calibration only needs totals inside each observation window. One
 // owner-scoped SQL aggregation replaces months of raw-event network batches.
 // UTC pricing days and every inclusive period boundary remain distinct.

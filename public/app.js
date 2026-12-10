@@ -1100,9 +1100,7 @@ function renderQuotaPage() {
   if (state.data?.quotaOnly && (!state.data.quotaDetail || !sameQuotaReset(state.data.quotaDetail.reset, quota?.resetsAt || null))) {
     $("#quotaKpis").innerHTML = "";
     $("#quotaChart").innerHTML = `<p role="status">${escapeHtml(t("quota.loading"))}</p>`;
-    $("#quotaForecastSummary").innerHTML = "";
-    $("#quotaForecastChart").innerHTML = "";
-    renderQuotaCreditChart(quota, +weeklyRange().start, +weeklyRange().resetsAt);
+    renderQuotaForecast();
     return;
   }
   const sessions = sessionsInRange({ range: weeklyRange() });
@@ -1950,6 +1948,7 @@ async function loadQuotaData(force, source, signal) {
   const metadataResponse = await fetchDashboardUsage(`/api/quota?${parameters}`, { signal, cache: "no-store", headers: !force && previousMetadata?.etag ? { "If-None-Match": previousMetadata.etag } : {} });
   const metadata = metadataResponse.status === 304 && previousMetadata ? previousMetadata.data : await readUsageResponse(metadataResponse);
   if (signal.aborted) return;
+  setPageLoading(false);
   quotaMetadataResponses.set(source, { data: metadata, etag: metadataResponse.headers.get("etag") || previousMetadata?.etag });
   const periods = weeklyQuotaPeriods(metadata);
   const reset = (periods.find((period) => sameQuotaReset(period.resetsAt, state.selectedQuotaReset)) || periods[0])?.resetsAt || null;
@@ -1971,6 +1970,7 @@ async function loadQuotaData(force, source, signal) {
   else if (displayed !== state.data) { state.data = displayed; render(); }
   parameters.delete("refresh");
   parameters.set("detail", "1");
+  parameters.set("forecast", "0");
   if (reset) parameters.set("period", reset);
   const response = await fetchDashboardUsage(`/api/quota?${parameters}`, { signal, cache: "no-store", headers: !force && cached?.etag ? { "If-None-Match": cached.etag } : {} });
   const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
@@ -2037,7 +2037,7 @@ async function loadData(force = false, silent = false) {
         else { state.data = {...fallback.data,stale:true}; render(); }
       }
       if (missingPage && !fallback) pageError = t("load.error", { error: error.message });
-      if (quotaView && state.data?.quotaOnly && !state.data.quotaDetail) {
+      if (quotaView && state.data?.quotaOnly && (!state.data.quotaDetail || !sameQuotaReset(state.data.quotaDetail.reset, state.selectedQuotaReset))) {
         $("#quotaChart").innerHTML = `<p role="alert">${escapeHtml(t("load.error", { error: error.message }))}</p>`;
       }
       if (state.view === "project-groups") {
