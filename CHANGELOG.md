@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.10 — Unreleased
+## 1.7.10 — 2026-12-10
 
 ### Dashboard and quota
 
