@@ -86,3 +86,45 @@ test('quota pricing derives model controls from calls when the weekly synthetic 
   assert.match($('#pricingRows').innerHTML,/data-price-key="gpt-6.1-sol::high"/);
   assert.ok(!$('#pricingRows').innerHTML.includes('undefined'));
 });
+
+test('reopening and exporting revalidate the report, share pending reads and discard uncacheable responses', async () => {
+  const state = {view:'overview', data:{pageOnly:true}, dataMode:'centralized'};
+  let search = '';
+  const requests = [];
+  const context = vm.createContext({
+    state, URLSearchParams, pageQuery: () => ({view:'pricing', search}),
+    fetchDashboardUsage: (url, options) => new Promise(resolve => requests.push({url, headers:options.headers, resolve})),
+    readUsageResponse: async response => { if (!response.ok) throw new Error('failed'); return response.json(); },
+    toast() {}, t:key=>key,
+  });
+  vm.runInContext('let pricingRequest = null;' + app.slice(app.indexOf('let cachedPricing ='),app.indexOf('async function loadPageExtras')),context);
+  const read = () => context.loadPricingReport();
+  const success = (n, etag, cache) => Response.json({n},{headers:{etag,'cache-control':cache}});
+  const first = read(), concurrent = read();
+  assert.equal(requests.length,1);
+  requests[0].resolve(success(1,'"one"','private, no-cache'));
+  assert.equal((await first).n,1);
+  assert.equal((await concurrent).n,1);
+  const reopen = read();
+  assert.equal(requests[1].headers['If-None-Match'],'"one"');
+  requests[1].resolve(new Response(null,{status:304}));
+  assert.equal((await reopen).n,1);
+  const refreshed = read();
+  requests[2].resolve(success(2,'"two"','private, no-store'));
+  assert.equal((await refreshed).n,2);
+  const outdated = read();
+  assert.equal(requests[3].headers['If-None-Match'],undefined);
+  search='different project';
+  const filtered = read();
+  requests[4].resolve(success(3,'"three"','private, no-cache'));
+  assert.equal((await filtered).n,3);
+  requests[3].resolve(success(4,'"obsolete"','private, no-cache'));
+  assert.equal(await outdated,null);
+  const failed = read();
+  assert.equal(requests[5].headers['If-None-Match'],'"three"');
+  requests[5].resolve(new Response(null,{status:500}));
+  assert.equal(await failed,null);
+  const retry=read();
+  requests[6].resolve(success(5,'"five"','private, no-cache'));
+  assert.equal((await retry).n,5);
+});

@@ -1,4 +1,5 @@
 import { miniPreferences } from "./src/desktop-options.mjs";
+import { PRICING_CATALOG_VERSION } from "./public/pricing-catalog.js";
 import { createPageData, pageMetadata } from "./public/page-data.js";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { createQuotaDetail, quotaMetadata } from "./public/quota-data.js";
@@ -154,13 +155,14 @@ async function routeApi(request, response, url) {
     let builder;
     try { builder = createPageData(safeMetadata, raw); } catch { sendJson(response, 400, { error: "Filtres invalides." }); return true; }
     const q = builder.query;
-    if (database && (!['settings','detail','pricing'].includes(q.view) || q.pricingCompact) && q.end-q.start >= 86400000) {
-      await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
-    }
-    const etag = `"${createHash("sha256").update(JSON.stringify([data.generatedAt, data.analyzerVersion, data.revision, raw, builder.weekly])).digest("hex")}"`;
+    const etag = `"${createHash("sha256").update(JSON.stringify([source, data.generatedAt, data.analyzerVersion, data.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null])).digest("hex")}"`;
     response.setHeader("ETag", etag);
     response.setHeader("Cache-Control", "private, no-cache");
-    if (matchesQuotaEtag(request.headers["if-none-match"], etag)) { send(response, 304, ""); return true; }
+    const unchanged = matchesQuotaEtag(request.headers["if-none-match"], etag);
+    if (database && (!['settings','detail','pricing'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+      await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
+    }
+    if (unchanged) { send(response, 304, ""); return true; }
     if (builder.query.view !== "settings") {
       if (database) {
         const nodes = new Map((data.nodes || []).map(node => [node.id,node]));

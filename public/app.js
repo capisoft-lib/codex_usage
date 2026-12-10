@@ -1869,7 +1869,7 @@ function updateFolderFilterSummary() {
   summary.setAttribute("aria-label", t("filter.folder"));
 }
 
-function pricingSelection() {
+function pricingSelection(pricingData) {
   const range = state.view === "quota" ? weeklyRange() : dateRange();
   if (state.data?.pageOnly && pricingData) {
     const calls = pricingData.sessions.flatMap(s=>s.calls);
@@ -1881,8 +1881,8 @@ function pricingSelection() {
 
 async function openPricing() {
   if (!state.data) return;
-  if (state.data.pageOnly) { pricingData = await loadPageExtras("pricing"); if (!pricingData) return; }
-  const sourceData = state.data.pageOnly ? pricingData : state.data;
+  const sourceData = state.data.pageOnly ? await loadPricingReport() : state.data;
+  if (!sourceData) return;
   const models = sourceData.pageData?.pricingModels || [...new Set(sourceData.sessions.flatMap((session) => session.models || session.calls.map(call=>call.model)).filter(Boolean))].sort();
   const effortCalls = sourceData.pageData?.pricingEfforts || [...new Map(sourceData.sessions.flatMap((session) => session.calls)
     .filter((call) => call.effort)
@@ -1900,7 +1900,7 @@ async function openPricing() {
   $("#pricingLegacy").hidden = !state.pricing.legacyCustom;
   $("#pricingHistoryModel").innerHTML = `<option value="all">${t("dated.allModels")}</option>${[...new Set(PRICING_CATALOG.map((rate) => rate.model))].sort().map((model) => `<option value="${escapeHtml(model)}">${escapeHtml(model)}</option>`).join("")}`;
   $("#pricingHistory").innerHTML = pricingHistoryMarkup(t);
-  $("#pricingDiagnostics").innerHTML = pricingDiagnosticsMarkup(t, pricingSelection().calls, state.pricing);
+  $("#pricingDiagnostics").innerHTML = pricingDiagnosticsMarkup(t, pricingSelection(sourceData).calls, state.pricing);
   $("#pricingDialog").showModal();
 }
 
@@ -1947,7 +1947,7 @@ let dataModeRequest = Promise.resolve();
 let fullUsageData = null;
 let pageLoadTimer = null;
 const pageCache = new Map();
-let pricingData = null;
+let pricingRequest = null;
 let detailController = null;
 const quotaResponses = new Map();
 const quotaMetadataResponses = new Map();
@@ -2041,6 +2041,7 @@ async function loadData(force = false, silent = false) {
         const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
         if (controller.signal.aborted) return;
         data.requestKey = key;
+        data.requestSource = source;
         if (data.pageData?.view === "conversations") { state.page = data.pageData.page; data.requestKey = pageRequestKey(); }
         pageCache.delete(key); pageCache.set(key, {data, etag:response.headers?.get("etag") || (response.status === 304 ? cached?.etag : null)});
         while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
@@ -2109,6 +2110,50 @@ function schedulePageLoad() {
   $("#freshness").textContent = t("quota.loading");
   pageLoadTimer = setTimeout(()=>void loadData(false,true),180);
 }
+let cachedPricing = null;
+
+function pricingRequestUrl() {
+  const params = new URLSearchParams({source:state.dataMode, query:JSON.stringify(pageQuery("pricing"))});
+  return `/api/page?${params}`;
+}
+
+async function loadPricingReport() {
+  const page = state.data;
+  const report = page?.pageData?.pricingReport;
+  if (state.view === "overview" && page.pageData?.view === "overview" && report && !page.stale && page.requestSource === state.dataMode) {
+    const query = pageQuery("pricing");
+    if (query.start === report.selection.start && query.end === report.selection.end &&
+        JSON.stringify(mergeApiPricing(query.pricing)) === JSON.stringify(report.pricing)) return page;
+  }
+  const url = pricingRequestUrl();
+  const view = state.view;
+  if (pricingRequest?.url !== url) {
+    const cached = cachedPricing?.url === url ? cachedPricing : null;
+    const promise = (async () => {
+      const response = await fetchDashboardUsage(url, {cache:"no-store", headers:cached ? {"If-None-Match":cached.etag} : {}});
+      if (response.status === 304 && cached) return cached.data;
+      const data = await readUsageResponse(response);
+      if (pricingRequest?.promise === promise) {
+        const etag = response.headers.get("etag");
+        cachedPricing = etag && !/\bno-store\b/i.test(response.headers.get("cache-control") || "") ? {url, etag, data} : null;
+      }
+      return data;
+    })();
+    pricingRequest = {url, promise};
+  }
+  const request = pricingRequest;
+  const current = () => state.view === view && state.data?.pageOnly && pricingRequestUrl() === url;
+  try {
+    const data = await request.promise;
+    return current() ? data : null;
+  } catch {
+    if (current()) toast(t("load.errorToast"));
+    return null;
+  } finally {
+    if (pricingRequest === request) pricingRequest = null;
+  }
+}
+
 async function loadPageExtras(view, id = null, signal) {
   try {
     const params = new URLSearchParams({source:state.dataMode, query:JSON.stringify(pageQuery(view,id))});
@@ -2311,8 +2356,9 @@ $("#resetPricing").addEventListener("click", () => {
 $("#pricingMode").addEventListener("change", () => { $("#pricingRows").hidden = $("#pricingMode").value !== "custom"; });
 $("#pricingHistoryModel").addEventListener("change", () => { $("#pricingHistory").innerHTML = pricingHistoryMarkup(t, $("#pricingHistoryModel").value); });
 $("#exportPricing").addEventListener("click", async () => {
-  if (state.data?.pageOnly) { pricingData = await loadPageExtras("pricing"); if (!pricingData) return; }
-  const { range, calls } = pricingSelection();
+  const data = state.data?.pageOnly ? await loadPricingReport() : state.data;
+  if (!data) return;
+  const { range, calls } = pricingSelection(data);
   const report = calls.pricingReport || createPricingReport(calls, state.pricing, { start: range.start?.toISOString() || null, end: range.end?.toISOString() || null });
   const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
   const link = document.createElement("a"); link.href = url; link.download = `codex-pricing-${report.catalogVersion}.json`;
@@ -2504,6 +2550,7 @@ document.addEventListener("visibilitychange", () => {
 let pollRequest = null;
 
 async function pollForNewData() {
+  if (pricingRequest) return;
   if (pollRequest) return pollRequest;
   pollRequest = (async () => {
     try {

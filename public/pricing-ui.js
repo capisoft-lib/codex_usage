@@ -531,27 +531,31 @@ export function createPricingReportAccumulator(pricing, selection = {}) {
     target.complete = target.unratedCalls === 0;
     if ("officialCoverage" in target) target.officialCoverage = target.totalCalls ? (target.ratedCalls - target.estimatedCalls) / target.totalCalls : 1;
   };
+  function addPriced(call, apiResult, creditResult) {
+    const count = call._count ?? 1;
+    for (const [billing, target, result] of [["api", api, apiResult], ["credits", credits, creditResult]]) {
+      merge(target, result, count, Boolean(call._totals));
+      for (const reason of Object.keys(result.unratedReasons)) {
+        const model = String(call.model || "unknown");
+        const serviceTier = String(call.serviceTier || "default");
+        const key = JSON.stringify([billing, model, serviceTier, reason]);
+        const group = diagnostics.get(key) || { billing, model, serviceTier, reason, calls: 0, firstDate: null, lastDate: null };
+        group.calls += count;
+        if (typeof call.timestamp === "string" && Number.isFinite(Date.parse(call.timestamp))) {
+          const day = new Date(call.timestamp).toISOString().slice(0, 10);
+          group.firstDate = group.firstDate === null || day < group.firstDate ? day : group.firstDate;
+          group.lastDate = group.lastDate === null || day > group.lastDate ? day : group.lastDate;
+        }
+        diagnostics.set(key, group);
+      }
+    }
+  }
   return {
+    addPriced,
     add(calls) {
       for (const call of calls) {
-        const count = call._count ?? 1;
-        const value = call._totals ? { ...call, usage: call._totals, _contextInputTokens: call.usage.inputTokens } : call;
-        for (const [billing, target, result] of [["api", api, apiCostOfCalls([value], pricing)], ["credits", credits, codexCreditsOfCalls([value])]]) {
-          merge(target, result, count, Boolean(call._totals));
-          for (const reason of Object.keys(result.unratedReasons)) {
-            const model = String(call.model || "unknown");
-            const serviceTier = String(call.serviceTier || "default");
-            const key = JSON.stringify([billing, model, serviceTier, reason]);
-            const group = diagnostics.get(key) || { billing, model, serviceTier, reason, calls: 0, firstDate: null, lastDate: null };
-            group.calls += count;
-            if (typeof call.timestamp === "string" && Number.isFinite(Date.parse(call.timestamp))) {
-              const day = new Date(call.timestamp).toISOString().slice(0, 10);
-              group.firstDate = group.firstDate === null || day < group.firstDate ? day : group.firstDate;
-              group.lastDate = group.lastDate === null || day > group.lastDate ? day : group.lastDate;
-            }
-            diagnostics.set(key, group);
-          }
-        }
+        const value = call._totals ? { ...call, usage:call._totals, _contextInputTokens:call.usage.inputTokens } : call;
+        addPriced(call, apiCostOfCalls([value], pricing), codexCreditsOfCalls([value]));
       }
     },
     finish() {

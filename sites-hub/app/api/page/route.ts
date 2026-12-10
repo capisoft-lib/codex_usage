@@ -4,6 +4,7 @@ import { requireViewer } from '../../../lib/auth';
 import { json } from '../../../lib/mesh';
 import { db } from '../../../lib/db';
 import { quotaMetadataForOwner } from '../../../lib/usage';
+import { PRICING_CATALOG_VERSION } from '../../../public/dashboard/pricing-catalog.js';
 import { createPageData } from '../../../public/dashboard/page-data.js';
 import { matchesQuotaEtag } from '../../../public/dashboard/quota-periods.js';
 
@@ -33,14 +34,14 @@ export async function GET(request: Request) {
       return Response.json(builder.finish(), { headers: { 'Cache-Control': 'private, no-store' } });
     }
     const q = builder.query;
-    // Continue warming even when the client's unchanged payload receives 304.
-    if ((!['settings','detail','pricing'].includes(q.view) || q.pricingCompact) && q.end-q.start >= 86400000) {
-      await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
-    }
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([metadata.revision, raw, builder.weekly])));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, metadata.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null])));
     const etag = `"${Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,'0')).join('')}"`;
     const headers = {ETag:etag, 'Cache-Control':'private, no-cache', Vary:'Cookie, OAI-Authenticated-User-Id'};
-    if(matchesQuotaEtag(request.headers.get('if-none-match'),etag)) return new Response(null,{status:304,headers});
+    const unchanged = matchesQuotaEtag(request.headers.get('if-none-match'),etag);
+    if ((!['settings','detail','pricing'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+      await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
+    }
+    if (unchanged) return new Response(null,{status:304,headers});
     const nodes = new Map(metadata.nodes.filter(n=>!n.revokedAt).map(n=>[n.id,n]));
     if(q.view !== 'settings') {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{

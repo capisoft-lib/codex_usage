@@ -43,12 +43,14 @@ test('compact SQL pricing reports match every raw accounting field without trans
       const pricing = mergeApiPricing({schemaVersion:2,mode,asOf:'2026-12-10'});
       const query = {view:'pricing',pricingCompact:true,start:'2026-10-08',end:'2026-10-10',pricing};
       const builder = createPageData(repository.metadata(),query);
+      const overview = createPageData(repository.metadata(),{...query,view:'overview',start:'1970-01-01',end:null});
       let transferredCalls = 0;
       await readSessionSlices(database,'local',query.start,query.end,false,null,row=>{
         const session = JSON.parse(row.snapshot_json);
         transferredCalls += session.calls.length;
         assert.deepEqual(session.turns,[]);
         builder.add(session);
+        overview.add(session);
       },false,{aggregate:true,includeTurns:false,rollups:false});
       assert.ok(transferredCalls < calls.length / 2);
       const result = builder.finish();
@@ -60,6 +62,13 @@ test('compact SQL pricing reports match every raw accounting field without trans
       assert.deepEqual(report.diagnostics,pricingDiagnostics(calls,pricing));
       assert.deepEqual(result.pageData.pricingModels,['gpt-6-astra','gpt-6.1-sol','unknown']);
       assert.ok(result.pageData.pricingEfforts.some(call=>call.model==='gpt-6.1-sol' && call.effort==='high'));
+      const inline = overview.finish().pageData;
+      assert.deepEqual(inline.pricingModels,result.pageData.pricingModels);
+      assert.deepEqual(inline.pricingEfforts,result.pageData.pricingEfforts);
+      closeEnough(inline.pricingReport.api,report.api,'overview API');
+      closeEnough(inline.pricingReport.credits,report.credits,'overview credits');
+      assert.deepEqual(inline.pricingReport.diagnostics,report.diagnostics);
+      assert.deepEqual(inline.pricingReport.selection,{start:'1970-01-01T00:00:00.000Z',end:null});
       const selection = [];
       selection.pricingReport = report;
       const t = key=>key;
