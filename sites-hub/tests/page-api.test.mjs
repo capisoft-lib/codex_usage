@@ -47,6 +47,7 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     const usage = await load("../lib/usage.ts", prefix);
     globalThis[`${globalsKey}Metadata`] = usage.quotaMetadataForOwner;
     const route = await load("../app/api/page/route.ts", prefix + `
+      import { PRICING_CATALOG_VERSION } from ${JSON.stringify(new URL("../../public/pricing-catalog.js", import.meta.url).href)};
       import { createPageData } from ${JSON.stringify(new URL("../../public/page-data.js", import.meta.url).href)};
       import { requireViewer } from ${JSON.stringify(new URL("../lib/auth.ts", import.meta.url).href)};
       import { json } from ${JSON.stringify(new URL("../lib/mesh.ts", import.meta.url).href)};
@@ -81,6 +82,23 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     const list=await (await route.GET(request({...query,view:"conversations",page:2,pageSize:20}))).json();
     assert.equal(list.sessions.length,20);assert.equal(list.pageData.total,501);assert.equal(list.pageData.page,2);assert.ok(list.pageData.filters.models.includes("old-model"));
     const detail=await (await route.GET(request({...query,view:"detail",id:"a:0001"}))).json();assert.equal(detail.sessions.length,1);assert.equal(detail.sessions[0].calls.length,1);
+    const pricingQuery={...query,view:'pricing',pricingCompact:true,model:value.model,search:'Alpha'};
+    const pricingResponse=await route.GET(request(pricingQuery));
+    const readCount = sessionQueries;
+    const tag = pricingResponse.headers.get('etag');
+    assert.ok(tag);
+    assert.equal((await route.GET(request(pricingQuery,{'If-None-Match':tag}))).status,304);
+    assert.equal(sessionQueries,readCount);
+    assert.equal((await route.GET(request(pricingQuery,{'If-None-Match':tag,'oai-authenticated-user-id':'other'}))).status,200);
+    assert.equal(pricingResponse.status,200);
+    const pricing=await pricingResponse.json();
+    assert.deepEqual(pricing.sessions,[]);
+    assert.equal(pricing.pageData.pricingReport.api.totalCalls,300);
+    assert.equal(pricing.pageData.pricingReport.credits.totalCalls,300);
+    assert.deepEqual(pricing.pageData.pricingModels,[value.model]);
+    assert.ok(!JSON.stringify(pricing).includes('never-return-this-title'));
+    const emptyPricing=await (await route.GET(request({...query,view:'pricing',pricingCompact:true,search:'Alpha',usageThreshold:1000000000}))).json();
+    assert.equal(emptyPricing.pageData.pricingReport.api.totalCalls,0);
     for(const id of ["b:excluded","c:excluded"]) {
       const blocked=await (await route.GET(request({...query,view:"detail",id}))).json();assert.equal(blocked.sessions.length,0);
     }

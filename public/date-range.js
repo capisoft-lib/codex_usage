@@ -14,9 +14,10 @@ export function defaultCustomRange(now = new Date()) {
 export function normalizeCustomRange(value, now = new Date()) {
   const fallback = defaultCustomRange(now);
   const start = typeof value?.start === "string" && Number.isFinite(Date.parse(value.start)) ? value.start : fallback.start;
-  const end = value?.end === null
+  let end = value?.end === null
     ? null
     : typeof value?.end === "string" && Number.isFinite(Date.parse(value.end)) ? value.end : fallback.end;
+  if (end !== null && Date.parse(end) < Date.parse(start)) end = start;
   return { start, end };
 }
 

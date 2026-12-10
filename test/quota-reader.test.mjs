@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openSqlite } from '../src/storage/sqlite.mjs';
 import { LocalRepository } from '../src/storage/local-repository.mjs';
-import { readQuotaCalls, readSessionSlices } from '../src/storage/relational-reader.mjs';
+import { readQuotaCalls, readQuotaWeek, readSessionSlices } from '../src/storage/relational-reader.mjs';
 
 test('quota event batches preserve exact events, invalid dates and owner isolation', async () => {
   const db = openSqlite(), repo = new LocalRepository(db);
@@ -25,5 +25,11 @@ test('quota event batches preserve exact events, invalid dates and owner isolati
     assert.deepEqual(actual,expected);
     assert.equal(actual.length,8202);
     assert.equal(new Set(actual.map(([node,c])=>JSON.stringify([node,c.turnId]))).size,8202);
+    const nodes = db.raw.prepare('SELECT id, revoked_at AS revokedAt FROM mesh_nodes').all();
+    const time = Date.parse(call.timestamp);
+    const week = await readQuotaWeek(db,'local',nodes,time,time+1);
+    assert.equal(week.length,8201);
+    assert.ok(week.every(c=>c.timestamp===call.timestamp));
+    assert.deepEqual(await readQuotaWeek(db,'local',nodes,time-1,time),[]);
   } finally {db.close();}
 });

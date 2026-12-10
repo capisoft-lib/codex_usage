@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard hosted with OpenAI Sites or on your own server.
 
-[**Stable release 1.7.9**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.7.9) · [Docker image 1.7.9](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.7.10**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.7.10) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ![Local Usage dashboard showing API-equivalent cost, Codex credits, activity and a project breakdown](docs/screenshots/overview.png)
 
@@ -81,7 +81,7 @@ The same dashboard supports four complementary modes:
 | Headless reporting agent | `npm run start:agent` or the Docker `agent` target | None; no HTTP port | Signed minimized snapshots are sent to the selected hub |
 | Central hub | `sites-hub/` on OpenAI Sites, or `DASHBOARD_MODE=hub` locally | Aggregated web GUI and machine administration | D1 on Sites, or the self-hosted hub store |
 
-Published Docker tags are `capitaine/codex-usage-dashboard:1.7.9` / `:latest` for the dashboard and `:1.7.9-agent` / `:agent` for the headless collector. Both support Linux AMD64 and ARM64. The `1.7.8` and `1.7.8-agent` tags are the previous release for rollback.
+Docker Hub serves the dashboard under `latest` and the headless collector under `agent` for Linux AMD64 and ARM64. To pin a deployment, select the matching versioned tags from the [published tag list](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags).
 
 The “agent” in this README is a collector and reporter belonging to this project. It is not an autonomous Codex AI agent: it cannot execute tasks, read arbitrary files, or receive commands from the hub.
 
@@ -201,12 +201,20 @@ Desktop validation: after `npm run build:ui`, run `npm test --prefix desktop` in
 
 The dashboard image runs as a non-root user with all Linux capabilities removed. Only the three required Codex sources are mounted read-only; the `.codex` root and `auth.json` are never mounted. A named volume preserves the derived snapshot and, when enabled, the reporting agent's device identity.
 
+### Build the 1.7.10 dashboard from source
+
+From a checkout of the GitHub tag `v1.7.10`, build the dashboard for your machine:
+
+```sh
+docker build --target dashboard -t capitaine/codex-usage-dashboard:1.7.10 .
+```
+
 ### Published dashboard image
 
 The public Linux AMD64/ARM64 image is:
 
 ```text
-capitaine/codex-usage-dashboard:1.7.9
+capitaine/codex-usage-dashboard:latest
 ```
 
 The 1.0.2 release is also mirrored at `ghcr.io/capisoft-lib/codex-usage-dashboard:1.0.2`.
@@ -215,7 +223,7 @@ On Windows PowerShell:
 
 ```powershell
 $codexData = Join-Path $env:USERPROFILE ".codex"
-$image = "capitaine/codex-usage-dashboard:1.7.9"
+$image = "capitaine/codex-usage-dashboard:latest"
 
 docker pull $image
 docker volume create codex-usage-dashboard-storage
@@ -239,7 +247,7 @@ docker run -d `
 On macOS or Linux:
 
 ```bash
-IMAGE="capitaine/codex-usage-dashboard:1.7.9"
+IMAGE="capitaine/codex-usage-dashboard:latest"
 
 docker pull "$IMAGE"
 docker volume create codex-usage-dashboard-storage

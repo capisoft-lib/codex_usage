@@ -1,4 +1,5 @@
-const CACHE_NAME = "codex-usage-shell-v17-credit-balance";
+const CACHE_PREFIX = "codex-usage-shell-";
+const CACHE_NAME = `${CACHE_PREFIX}v18-offline`;
 const SHELL_ASSETS = [
   "./api-pricing.js",
   "./app.js",
@@ -14,6 +15,10 @@ const SHELL_ASSETS = [
   "./icon.svg",
   "./index.html",
   "./manifest.webmanifest",
+  "./mini.html",
+  "./mini.js",
+  "./mini-data.js",
+  "./mini.css",
   "./project-identity.js",
   "./project-allocation.js",
   "./pricing-catalog.js",
@@ -24,6 +29,7 @@ const SHELL_ASSETS = [
   "./quota-display.js",
   "./quota-data.js",
   "./quota-periods.js",
+  "./quota-plans.js",
   "./styles.css",
   "./themes.js",
   "./palettes.css",
@@ -33,6 +39,12 @@ const SHELL_ASSETS = [
   "./visualization.js",
 ].map((asset) => new URL(asset, self.location).toString());
 
+const NAVIGATION_ASSETS = new Map([
+  [new URL("./", self.location).pathname, new URL("./index.html", self.location).href],
+  [new URL("./index", self.location).pathname, new URL("./index.html", self.location).href],
+  [new URL("./mini", self.location).pathname, new URL("./mini.html", self.location).href],
+]);
+
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));
   self.skipWaiting();
@@ -41,7 +53,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -53,21 +65,22 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== self.location.origin || requestUrl.pathname.includes("/api/")) return;
 
-  const shellUrl = SHELL_ASSETS.find((asset) => new URL(asset).pathname === requestUrl.pathname);
-  if (!shellUrl && request.mode !== "navigate") return;
+  const shellUrl = SHELL_ASSETS.find((asset) => new URL(asset).pathname === requestUrl.pathname)
+    || (request.mode === "navigate" ? NAVIGATION_ASSETS.get(requestUrl.pathname) : null);
+  if (!shellUrl) return;
 
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response.ok && (shellUrl || response.type === "basic")) {
-          const cacheKey = shellUrl || new URL("./index.html", self.location).toString();
-          caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, response.clone()));
+        if (response.ok) {
+          const cachedResponse = response.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(shellUrl, cachedResponse)));
         }
         return response;
       })
       .catch(async () => {
         const cache = await caches.open(CACHE_NAME);
-        return cache.match(shellUrl || new URL("./index.html", self.location).toString());
+        return await cache.match(shellUrl) || Response.error();
       }),
   );
 });

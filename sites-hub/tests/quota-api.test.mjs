@@ -48,7 +48,7 @@ test("quota API filters calls in SQLite, isolates owners, paginates and validate
     database.exec(await readFile(new URL("../drizzle/0005_wise_anthem.sql", import.meta.url), "utf8"));
     database.exec("ALTER TABLE mesh_nodes ADD last_payload_hash TEXT");
     database.exec(await readFile(new URL("../drizzle/0006_relational_usage.sql", import.meta.url), "utf8"));
-    const prefix = `import { storageErrorResponse } from ${JSON.stringify(new URL("../lib/storage-health.mjs", import.meta.url).href)};\nimport { readSessionSlices, readQuotaCalls, readQuotaCalibration, readQuotaSamples, readFilters, migrateLegacySessions, StorageMigrationPending } from ${JSON.stringify(new URL("../lib/session-reader.ts", import.meta.url).href)};\nimport { normalizeQuotaPeriods, matchesQuotaEtag } from ${JSON.stringify(new URL("../../public/quota-periods.js", import.meta.url).href)};\nconst db = () => globalThis[${JSON.stringify(globalsKey)}];\n`;
+    const prefix = `import { storageErrorResponse } from ${JSON.stringify(new URL("../lib/storage-health.mjs", import.meta.url).href)};\nimport { readSessionSlices, readQuotaWeek, readQuotaCalls, readQuotaCalibration, readQuotaSamples, readFilters, migrateLegacySessions, StorageMigrationPending } from ${JSON.stringify(new URL("../lib/session-reader.ts", import.meta.url).href)};\nimport { normalizeQuotaPeriods, matchesQuotaEtag } from ${JSON.stringify(new URL("../../public/quota-periods.js", import.meta.url).href)};\nconst db = () => globalThis[${JSON.stringify(globalsKey)}];\n`;
     const usage = await load("../lib/usage.ts", prefix);
     globalThis[`${globalsKey}Metadata`] = usage.quotaMetadataForOwner;
     const route = await load("../app/api/quota/route.ts", prefix + `
@@ -73,6 +73,13 @@ test("quota API filters calls in SQLite, isolates owners, paginates and validate
     assert.equal(data.sessions[0].calls.length, 501);
     assert.ok(data.sessions[0].calls.every((call) => call.timestamp === now));
     assert.ok(!JSON.stringify(data).includes("never-return"));
+    const weekResponse = await route.GET(request("?detail=1&forecast=0", { "If-None-Match": response.headers.get("etag") }));
+    assert.equal(weekResponse.status, 200);
+    const week = await weekResponse.json();
+    assert.deepEqual(week.sessions, data.sessions);
+    assert.deepEqual(week.quotaDetail, {reset});
+    assert.notEqual(weekResponse.headers.get("etag"), response.headers.get("etag"));
+    assert.equal((await route.GET(request("?detail=1&forecast=0", {"If-None-Match":weekResponse.headers.get("etag")}))).status, 304);
     database.prepare("UPDATE mesh_nodes SET last_seen = ? WHERE id = 'a'").run(new Date(Date.now() + 60000).toISOString());
     const unchanged = await route.GET(request("?detail=1", { "If-None-Match": `W/${response.headers.get("etag")}` }));
     assert.equal(unchanged.status, 304);

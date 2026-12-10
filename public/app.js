@@ -41,7 +41,7 @@ const CUSTOM_RANGE_KEY = "codex-usage-custom-range";
 const DATA_MODE_KEY = "codex-usage-data-mode";
 const MINI_QUOTA_VISIBILITY_KEY = "codex-usage-mini-quota-visibility-v1";
 const TIME_FORMAT_KEY = "codex-usage-time-format";
-const HOSTED_RUNTIME_HINT = new URLSearchParams(location.search).get("hosted") === "1";
+const HOSTED_RUNTIME_HINT = location.pathname?.startsWith("/dashboard/") || new URLSearchParams(location.search).get("hosted") === "1";
 let runtimeCapabilities = {
   apiVersion: 1,
   runtime: HOSTED_RUNTIME_HINT ? "hosted" : "local",
@@ -65,7 +65,7 @@ const I18N = {
     "chart.tokens": "Tokens dans le temps", "chart.footprint": "Empreinte tokens", "chart.calls": "Appels modèle",
     "token.fresh": "Non cachés", "token.cache": "Cache", "token.output": "Sortie", "token.freshLong": "Entrée fraîche", "token.cacheLong": "Entrée cache",
     "insight.title": "À retenir", "table.title": "Conversations", "table.conversation": "Conversation", "table.project": "Projet", "table.model": "Configuration", "table.exchange": "échange", "table.exchanges": "Échanges", "table.calls": "Appels", "table.duration": "Durée", "table.cost": "Coût API", "table.hint": "Cliquez sur une ligne pour le détail",
-    "search.placeholder": "Rechercher…", "search.aria": "Rechercher une conversation", "model.all": "Tous les modèles", "filter.model": "Filtrer par modèle", "filter.folderAll": "Tous les dossiers", "filter.folderSelected": "Dossiers sélectionnés : {n}", "filter.folder": "Filtrer par projet ou dossier", "filter.usage": "Filtrer par consommation", "filter.usageAll": "Tous les volumes", "filter.usage100k": "≥ 100k tokens", "filter.usage1m": "≥ 1M tokens", "filter.usage10m": "≥ 10M tokens", "filter.reset": "Réinitialiser", "conversation.untitled": "Conversation sans titre", "conversation.none": "Aucune conversation pour ces filtres.",
+    "search.placeholder": "Rechercher…", "search.aria": "Rechercher une conversation", "model.all": "Tous les modèles", "filter.model": "Filtrer par modèle", "filter.noFolder": "Sans dossier", "filter.folderAll": "Tous les dossiers", "filter.folderSelected": "Dossiers sélectionnés : {n}", "filter.folder": "Filtrer par projet ou dossier", "filter.usage": "Filtrer par consommation", "filter.usageAll": "Tous les volumes", "filter.usage100k": "≥ 100k tokens", "filter.usage1m": "≥ 1M tokens", "filter.usage10m": "≥ 10M tokens", "filter.reset": "Réinitialiser", "conversation.untitled": "Conversation sans titre", "conversation.none": "Aucune conversation pour ces filtres.",
     "kpi.credits": "Crédits Codex", "kpi.officialRates": "tarifs officiels par token", "kpi.fastPremium": "Prime Fast", "kpi.fastCalls": "{n} appels Fast détectés", "kpi.fastUsage": "{n} appels Fast · prime {premium}", "kpi.standardUsage": "tarification Codex Standard", "kpi.unrated": "{n} appels non tarifés", "kpi.cost": "Équivalent API", "kpi.prices": "tarifs API configurés", "kpi.referenceCalls": "{n} appels au tarif de référence", "kpi.tokens": "Tokens traités", "kpi.cacheRate": "{n} % des entrées en cache", "kpi.calls": "Appels modèle", "kpi.tokensPerCall": "{n} tokens / appel", "kpi.noCall": "aucun appel", "kpi.exchanges": "Échanges", "kpi.conversations": "Conversations : {n}", "kpi.projects": "Projets actifs", "kpi.median": "Durée médiane", "kpi.p95": "p95 {value}", "kpi.completed": "échanges terminés", "kpi.weeklyQuota": "Crédit hebdomadaire", "kpi.remaining": "{n} % restant", "kpi.weeklyReset": "Fin et reset : {date}", "kpi.resetsAvailable": "Resets disponibles : {n}", "kpi.resetsUnknown": "Resets disponibles : non communiqué", "kpi.weeklyUnavailable": "Quota non présent dans les sessions locales",
     "cost.estimate": "ESTIMATION API", "cost.officialCoverage": "{n} % des appels tarifés", "cost.referenceCoverage": "{n} appels au tarif de référence", "cost.fastUsage": "{n} appels Fast API · supplément {premium}", "cost.standardTier": "tarification API Standard", "cost.fastUnavailable": "{n} appels Fast sans tarif API Fast publié", "cost.longContext": "{n} appels > 272 k · majoration incluse", "cost.standardContext": "Aucun appel > 272 k tokens", "cost.disclaimer": "Hors frais d’outils et écritures de cache", "cost.fresh": "Entrée fraîche", "cost.cached": "Entrée cache", "cost.output": "Sortie", "cost.config": "Ajuster les tarifs",
     "projects.label": "PROJETS", "projects.title": "Coût par projet", "projects.hint": "Cliquez sur un projet pour filtrer", "projects.none": "Aucun projet sur cette période", "projects.unknown": "Sans projet", "projects.filter": "Filtrer sur {name}", "chart.cost": "Coût API dans le temps", "chart.costHint": "Ventilé par type de token", "chart.zoomBack": "Retour", "chart.zoomInto": "Afficher le détail de {label}",
@@ -86,7 +86,7 @@ const I18N = {
     "chart.tokens": "Tokens over time", "chart.footprint": "Token footprint", "chart.calls": "Model calls",
     "token.fresh": "Uncached", "token.cache": "Cache", "token.output": "Output", "token.freshLong": "Fresh input", "token.cacheLong": "Cached input",
     "insight.title": "Key takeaways", "table.title": "Conversations", "table.conversation": "Conversation", "table.project": "Project", "table.model": "Configuration", "table.exchange": "turn", "table.exchanges": "Turns", "table.calls": "Calls", "table.duration": "Duration", "table.cost": "API cost", "table.hint": "Click a row for details",
-    "search.placeholder": "Search…", "search.aria": "Search conversations", "model.all": "All models", "filter.model": "Filter by model", "filter.folderAll": "All folders", "filter.folderSelected": "Folders selected: {n}", "filter.folder": "Filter by project or folder", "filter.usage": "Filter by usage", "filter.usageAll": "All usage levels", "filter.usage100k": "≥ 100k tokens", "filter.usage1m": "≥ 1M tokens", "filter.usage10m": "≥ 10M tokens", "filter.reset": "Reset", "conversation.untitled": "Untitled conversation", "conversation.none": "No conversations match these filters.",
+    "search.placeholder": "Search…", "search.aria": "Search conversations", "model.all": "All models", "filter.model": "Filter by model", "filter.noFolder": "No folder", "filter.folderAll": "All folders", "filter.folderSelected": "Folders selected: {n}", "filter.folder": "Filter by project or folder", "filter.usage": "Filter by usage", "filter.usageAll": "All usage levels", "filter.usage100k": "≥ 100k tokens", "filter.usage1m": "≥ 1M tokens", "filter.usage10m": "≥ 10M tokens", "filter.reset": "Reset", "conversation.untitled": "Untitled conversation", "conversation.none": "No conversations match these filters.",
     "kpi.credits": "Codex credits", "kpi.officialRates": "official per-token rates", "kpi.fastPremium": "Fast premium", "kpi.fastCalls": "{n} Fast calls detected", "kpi.fastUsage": "{n} Fast calls · {premium} premium", "kpi.standardUsage": "Standard Codex pricing", "kpi.unrated": "{n} unrated calls", "kpi.cost": "API equivalent", "kpi.prices": "configured API prices", "kpi.referenceCalls": "{n} calls use reference pricing", "kpi.tokens": "Tokens processed", "kpi.cacheRate": "{n}% of input was cached", "kpi.calls": "Model calls", "kpi.tokensPerCall": "{n} tokens / call", "kpi.noCall": "no calls", "kpi.exchanges": "Turns", "kpi.conversations": "Conversations: {n}", "kpi.projects": "Active projects", "kpi.median": "Median duration", "kpi.p95": "p95 {value}", "kpi.completed": "completed turns", "kpi.weeklyQuota": "Weekly credit", "kpi.remaining": "{n}% remaining", "kpi.weeklyReset": "Ends and resets: {date}", "kpi.resetsAvailable": "Available resets: {n}", "kpi.resetsUnknown": "Available resets: not reported", "kpi.weeklyUnavailable": "Quota not present in local sessions",
     "quota.historyLabel": "Quota history", "quota.previous": "Previous period", "quota.next": "Next period", "quota.period": "Quota period", "quota.current": "Current", "quota.plan": "Plan: {plan}", "quota.planUnknown": "Tier not reported", "quota.plan.free": "Free", "quota.plan.plus": "Plus", "quota.plan.pro": "Pro", "quota.plan.prolite": "Pro (prolite)", "quota.observedAt": "Observed {date}", "quota.estimatedCapacity": "Estimated capacity", "quota.capacityUnavailable": "Not enough usage to calibrate capacity", "quota.capacityMeta": "extrapolated from {n}% observed · {plan}", "quota.historicalForecast": "Completed period: forecasting is available only for the current quota.",
     "cost.estimate": "API ESTIMATE", "cost.officialCoverage": "{n}% of calls priced", "cost.referenceCoverage": "{n} calls use the reference rate", "cost.fastUsage": "{n} API Fast calls · {premium} premium", "cost.standardTier": "Standard API pricing", "cost.fastUnavailable": "{n} Fast calls have no published API Fast rate", "cost.longContext": "{n} calls > 272k · surcharge included", "cost.standardContext": "No calls above 272k tokens", "cost.disclaimer": "Excludes tool fees and cache writes", "cost.fresh": "Fresh input", "cost.cached": "Cached input", "cost.output": "Output", "cost.config": "Adjust rates",
@@ -109,7 +109,7 @@ const I18N = {
     "chart.tokens": "Tokens im Zeitverlauf", "chart.footprint": "Token-Verteilung", "chart.calls": "Modellaufrufe",
     "token.fresh": "Nicht gecacht", "token.cache": "Cache", "token.output": "Ausgabe", "token.freshLong": "Frische Eingabe", "token.cacheLong": "Gecachte Eingabe",
     "insight.title": "Das Wichtigste", "table.title": "Konversationen", "table.conversation": "Konversation", "table.project": "Projekt", "table.model": "Konfiguration", "table.exchange": "Runde", "table.exchanges": "Runden", "table.calls": "Aufrufe", "table.duration": "Dauer", "table.cost": "API-Kosten", "table.hint": "Zeile anklicken für Details",
-    "search.placeholder": "Suchen…", "search.aria": "Konversationen durchsuchen", "model.all": "Alle Modelle", "filter.model": "Nach Modell filtern", "filter.folderAll": "Alle Ordner", "filter.folderSelected": "Ausgewählte Ordner: {n}", "filter.folder": "Nach Projekt oder Ordner filtern", "filter.usage": "Nach Nutzung filtern", "filter.usageAll": "Alle Nutzungsstufen", "filter.usage100k": "≥ 100k Tokens", "filter.usage1m": "≥ 1M Tokens", "filter.usage10m": "≥ 10M Tokens", "filter.reset": "Zurücksetzen", "conversation.untitled": "Unbenannte Konversation", "conversation.none": "Keine Konversationen für diese Filter.",
+    "search.placeholder": "Suchen…", "search.aria": "Konversationen durchsuchen", "model.all": "Alle Modelle", "filter.model": "Nach Modell filtern", "filter.noFolder": "Ohne Ordner", "filter.folderAll": "Alle Ordner", "filter.folderSelected": "Ausgewählte Ordner: {n}", "filter.folder": "Nach Projekt oder Ordner filtern", "filter.usage": "Nach Nutzung filtern", "filter.usageAll": "Alle Nutzungsstufen", "filter.usage100k": "≥ 100k Tokens", "filter.usage1m": "≥ 1M Tokens", "filter.usage10m": "≥ 10M Tokens", "filter.reset": "Zurücksetzen", "conversation.untitled": "Unbenannte Konversation", "conversation.none": "Keine Konversationen für diese Filter.",
     "kpi.credits": "Codex-Credits", "kpi.officialRates": "offizielle Token-Tarife", "kpi.fastPremium": "Fast-Aufpreis", "kpi.fastCalls": "{n} Fast-Aufrufe erkannt", "kpi.fastUsage": "{n} Fast-Aufrufe · {premium} Aufpreis", "kpi.standardUsage": "Standard-Codex-Tarif", "kpi.unrated": "{n} Aufrufe ohne Tarif", "kpi.cost": "API-Äquivalent", "kpi.prices": "konfigurierte API-Preise", "kpi.referenceCalls": "{n} Aufrufe zum Referenzpreis", "kpi.tokens": "Verarbeitete Tokens", "kpi.cacheRate": "{n} % der Eingabe aus Cache", "kpi.calls": "Modellaufrufe", "kpi.tokensPerCall": "{n} Tokens / Aufruf", "kpi.noCall": "keine Aufrufe", "kpi.exchanges": "Runden", "kpi.conversations": "Konversationen: {n}", "kpi.projects": "Aktive Projekte", "kpi.median": "Median-Dauer", "kpi.p95": "p95 {value}", "kpi.completed": "abgeschlossene Runden", "kpi.weeklyQuota": "Wöchentliches Guthaben", "kpi.remaining": "{n} % verbleibend", "kpi.weeklyReset": "Ende und Reset: {date}", "kpi.resetsAvailable": "Verfügbare Resets: {n}", "kpi.resetsUnknown": "Verfügbare Resets: nicht gemeldet", "kpi.weeklyUnavailable": "Kontingent nicht in lokalen Sitzungen vorhanden",
     "cost.estimate": "API-SCHÄTZUNG", "cost.officialCoverage": "{n} % der Aufrufe tarifiert", "cost.referenceCoverage": "{n} Aufrufe zum Referenztarif", "cost.fastUsage": "{n} API-Fast-Aufrufe · {premium} Aufpreis", "cost.standardTier": "Standard-API-Tarif", "cost.fastUnavailable": "{n} Fast-Aufrufe ohne veröffentlichten API-Fast-Tarif", "cost.longContext": "{n} Aufrufe > 272k · Aufpreis enthalten", "cost.standardContext": "Keine Aufrufe über 272k Tokens", "cost.disclaimer": "Ohne Tool-Gebühren und Cache-Schreibvorgänge", "cost.fresh": "Frische Eingabe", "cost.cached": "Cache-Eingabe", "cost.output": "Ausgabe", "cost.config": "Tarife anpassen",
     "projects.label": "PROJEKTE", "projects.title": "Kosten nach Projekt", "projects.hint": "Projekt anklicken zum Filtern", "projects.none": "Kein Projekt in diesem Zeitraum", "projects.unknown": "Ohne Projekt", "projects.filter": "Nach {name} filtern", "chart.cost": "API-Kosten im Zeitverlauf", "chart.costHint": "Nach Token-Typ aufgeteilt", "chart.zoomBack": "Zurück", "chart.zoomInto": "Details für {label} anzeigen",
@@ -1100,9 +1100,7 @@ function renderQuotaPage() {
   if (state.data?.quotaOnly && (!state.data.quotaDetail || !sameQuotaReset(state.data.quotaDetail.reset, quota?.resetsAt || null))) {
     $("#quotaKpis").innerHTML = "";
     $("#quotaChart").innerHTML = `<p role="status">${escapeHtml(t("quota.loading"))}</p>`;
-    $("#quotaForecastSummary").innerHTML = "";
-    $("#quotaForecastChart").innerHTML = "";
-    renderQuotaCreditChart(quota, +weeklyRange().start, +weeklyRange().resetsAt);
+    renderQuotaForecast();
     return;
   }
   const sessions = sessionsInRange({ range: weeklyRange() });
@@ -1113,7 +1111,7 @@ function renderQuotaPage() {
   const segment = quotaPlanSegment(quota || {});
   const calibrationAt = Date.parse(segment.changed ? quota?.observedAt : quota?.peakObservedAt || quota?.observedAt);
   const calibrationCalls = Number.isFinite(calibrationAt) ? calls.filter((call) => Date.parse(call.timestamp) <= calibrationAt && (!segment.changed || Date.parse(call.timestamp) > Date.parse(segment.startsAt))) : [];
-  const calibrationCredits = codexCreditsOfCalls(calibrationCalls, { billing: "subscription" });
+  const calibrationCredits = rawCreditsOfCalls(calibrationCalls, { billing: "subscription" });
   const observedPercent = Number(segment.changed ? quota?.usedPercent : quota?.peakUsedPercent ?? quota?.usedPercent) - Number(segment.baselinePercent);
   const estimatedCapacity = observedPercent > 0 && calibrationCredits.credits > 0 ? calibrationCredits.credits * 100 / observedPercent : null;
   const capacityPartial = calibrationCredits.unratedCalls > 0;
@@ -1534,15 +1532,26 @@ function bucketsFor(calls, period = state.period, now = new Date(), range = null
   if (period === "custom" || period === "weeklyQuota" || period === "week") return customBucketsFor(calls, period === "week" ? weeklyRange(now) : (range || dateRange(now)));
   if (period === "12m" || period === "all") return monthlyChartBuckets(calls, period, locale(), now);
   const byHour = period === "today";
-  const count = byHour ? 24 : period === "7d" ? 7 : 30;
+  const dayStart = new Date(now);
+  dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+  const hour = 60 * 60 * 1_000;
+  const count = byHour ? Math.ceil((dayEnd - dayStart) / hour) : period === "7d" ? 7 : 30;
   const buckets = [];
   for (let i = count - 1; i >= 0; i--) {
-    const start = new Date(now);
-    if (byHour) { start.setHours(now.getHours() - i, 0, 0, 0); }
-    else { start.setDate(now.getDate() - i); start.setHours(0, 0, 0, 0); }
-    const end = new Date(start);
-    if (byHour) end.setHours(end.getHours() + 1); else end.setDate(end.getDate() + 1);
+    const start = byHour ? new Date(dayStart.getTime() + (count - 1 - i) * hour) : new Date(now);
+    if (!byHour) { start.setDate(now.getDate() - i); start.setHours(0, 0, 0, 0); }
+    const end = byHour ? new Date(Math.min(dayEnd.getTime(), start.getTime() + hour)) : new Date(start);
+    if (!byHour) end.setDate(end.getDate() + 1);
     buckets.push({ start, end, label: byHour ? start.toLocaleTimeString(locale(), clockOptions({ hour: "2-digit" })) : start.toLocaleDateString(locale(), { day: "2-digit", month: count > 7 ? "2-digit" : "short" }), granularity: byHour ? "hour" : "day", calls: [] });
+  }
+  if (byHour) {
+    const labelCounts = new Map();
+    for (const bucket of buckets) labelCounts.set(bucket.label, (labelCounts.get(bucket.label) || 0) + 1);
+    for (const bucket of buckets) {
+      if (labelCounts.get(bucket.label) > 1) bucket.label = bucket.start.toLocaleTimeString(locale(), clockOptions({ hour: "2-digit", timeZoneName: "shortOffset" }));
+    }
   }
   for (const call of calls) {
     const time = Date.parse(call.timestamp); const bucket = buckets.find((item) => time >= item.start && time < item.end); if (bucket) bucket.calls.push(call);
@@ -1574,7 +1583,9 @@ function hourlyBucketsFor(calls, range) {
 
 function customBucketsFor(calls, range = dateRange()) {
   const rangeEnd = range.end || new Date();
-  const span = Math.max(60_000, rangeEnd.getTime() - range.start.getTime());
+  // An inclusive single instant still needs a nonempty interval for the chart.
+  const chartEnd = new Date(Math.max(range.start.getTime() + 1, rangeEnd.getTime()));
+  const span = chartEnd.getTime() - range.start.getTime();
   const hour = 60 * 60 * 1_000;
   const day = 24 * hour;
   const count = span <= 48 * hour ? Math.min(48, Math.max(1, Math.ceil(span / hour)))
@@ -1583,7 +1594,7 @@ function customBucketsFor(calls, range = dateRange()) {
   const interval = span / count;
   const buckets = Array.from({ length: count }, (_, index) => {
     const start = new Date(range.start.getTime() + interval * index);
-    const end = new Date(index === count - 1 ? rangeEnd : range.start.getTime() + interval * (index + 1));
+    const end = new Date(index === count - 1 ? chartEnd : range.start.getTime() + interval * (index + 1));
     const label = span <= 48 * hour
       ? start.toLocaleTimeString(locale(), clockOptions({ hour: "2-digit", minute: "2-digit" }))
       : start.toLocaleDateString(locale(), { day: "2-digit", month: span <= 370 * day ? "short" : "2-digit", year: span > 370 * day ? "2-digit" : undefined });
@@ -1591,6 +1602,7 @@ function customBucketsFor(calls, range = dateRange()) {
   });
   for (const call of calls) {
     const time = Date.parse(call.timestamp);
+    if (time > rangeEnd.getTime()) continue;
     const bucket = buckets.find((item, index) => time >= item.start && (time < item.end || (index === buckets.length - 1 && time <= item.end)));
     if (bucket) bucket.calls.push(call);
   }
@@ -1703,7 +1715,7 @@ function renderTable(sessions) {
   }));
   const filtered = pagination ? prepared : prepared.filter((session) => {
     const profileSearch = session.tableProfiles.map((profile) => `${profile.model} ${effortLabel(profile.effort)} ${profile.tier}`).join(" ");
-    const haystack = normalizeSearch(`${sessionTitle(session)} ${session.tableNode} ${session.tableModel} ${profileSearch} ${session.cwd || ""}`);
+    const haystack = normalizeSearch(`${sessionTitle(session)} ${session.tableNode} ${session.tableProject} ${session.tableModel} ${profileSearch} ${session.cwd || ""}`);
     return session.usage.totalTokens >= state.usageThreshold && (!query || haystack.includes(query));
   });
   filtered.sort((left, right) => compareSessions(left, right) * (state.sortDirection === "asc" ? 1 : -1));
@@ -1816,7 +1828,6 @@ function renderFreshness() {
   if (state.data) {
     const time = new Date(state.data.generatedAt).toLocaleTimeString(locale(), clockOptions({ hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     const mesh = state.data.source?.mode === "mesh";
-    $$(".privacy-copy").forEach((element) => { element.textContent = t(mesh ? "hero.privacyMesh" : "hero.privacy"); });
     $("#freshness").textContent = mesh
       ? t("freshness.mesh", { n: state.data.sessionCount ?? state.data.sessions.length, nodes: (state.data.nodes || []).filter((node) => !node.revokedAt).length, time })
       : t("freshness", { n: state.data.sessionCount ?? state.data.sessions.length, time });
@@ -1841,9 +1852,12 @@ function populateModels() {
 }
 
 function populateFolders() {
-  const folders = [...new Set(state.data.pageData?.filters?.folders || state.data.sessions.map((session) => session.cwd).filter(Boolean))].sort((left, right) => left.localeCompare(right, locale(), { sensitivity: "base" }));
+  const folders = [...new Set(state.data.pageData?.filters?.folders || state.data.sessions.map((session) => session.cwd || ""))].sort((left, right) => left.localeCompare(right, locale(), { sensitivity: "base" }));
   // Preserve filters when switching to a page that does not load filter options.
-  $("#folderFilterOptions").innerHTML = folders.map((folder) => `<label class="folder-filter-option" title="${escapeHtml(folder)}"><input type="checkbox" value="${escapeHtml(folder)}" ${state.folders.has(folder) ? "checked" : ""}><span>${escapeHtml(folder)}</span></label>`).join("");
+  $("#folderFilterOptions").innerHTML = folders.map((folder) => {
+    const label = escapeHtml(folder || t("filter.noFolder"));
+    return `<label class="folder-filter-option" title="${label}"><input type="checkbox" value="${escapeHtml(folder)}" ${state.folders.has(folder) ? "checked" : ""}><span>${label}</span></label>`;
+  }).join("");
   updateFolderFilterSummary();
 }
 
@@ -1855,18 +1869,22 @@ function updateFolderFilterSummary() {
   summary.setAttribute("aria-label", t("filter.folder"));
 }
 
-function pricingSelection() {
+function pricingSelection(pricingData) {
   const range = state.view === "quota" ? weeklyRange() : dateRange();
-  if (state.data?.pageOnly && pricingData) return { range, calls:pricingData.sessions.flatMap(s=>s.calls) };
+  if (state.data?.pageOnly && pricingData) {
+    const calls = pricingData.sessions.flatMap(s=>s.calls);
+    if (pricingData.pageData?.pricingReport) calls.pricingReport = pricingData.pageData.pricingReport;
+    return { range, calls };
+  }
   return { range, calls: allScopedCalls(state.view === "quota" ? sessionsInRange({ range }) : scopedSessions()) };
 }
 
 async function openPricing() {
   if (!state.data) return;
-  if (state.data.pageOnly) { pricingData = await loadPageExtras("pricing"); if (!pricingData) return; }
-  const sourceData = state.data.pageOnly ? pricingData : state.data;
-  const models = [...new Set(sourceData.sessions.flatMap((session) => session.models))].sort();
-  const effortCalls = [...new Map(sourceData.sessions.flatMap((session) => session.calls)
+  const sourceData = state.data.pageOnly ? await loadPricingReport() : state.data;
+  if (!sourceData) return;
+  const models = sourceData.pageData?.pricingModels || [...new Set(sourceData.sessions.flatMap((session) => session.models || session.calls.map(call=>call.model)).filter(Boolean))].sort();
+  const effortCalls = sourceData.pageData?.pricingEfforts || [...new Map(sourceData.sessions.flatMap((session) => session.calls)
     .filter((call) => call.effort)
     .map((call) => [effortPriceKey(call.model, call.effort), call])).values()];
   const custom = { ...state.pricing, mode: "custom" };
@@ -1882,7 +1900,7 @@ async function openPricing() {
   $("#pricingLegacy").hidden = !state.pricing.legacyCustom;
   $("#pricingHistoryModel").innerHTML = `<option value="all">${t("dated.allModels")}</option>${[...new Set(PRICING_CATALOG.map((rate) => rate.model))].sort().map((model) => `<option value="${escapeHtml(model)}">${escapeHtml(model)}</option>`).join("")}`;
   $("#pricingHistory").innerHTML = pricingHistoryMarkup(t);
-  $("#pricingDiagnostics").innerHTML = pricingDiagnosticsMarkup(t, pricingSelection().calls, state.pricing);
+  $("#pricingDiagnostics").innerHTML = pricingDiagnosticsMarkup(t, pricingSelection(sourceData).calls, state.pricing);
   $("#pricingDialog").showModal();
 }
 
@@ -1929,7 +1947,7 @@ let dataModeRequest = Promise.resolve();
 let fullUsageData = null;
 let pageLoadTimer = null;
 const pageCache = new Map();
-let pricingData = null;
+let pricingRequest = null;
 let detailController = null;
 const quotaResponses = new Map();
 const quotaMetadataResponses = new Map();
@@ -1950,6 +1968,7 @@ async function loadQuotaData(force, source, signal) {
   const metadataResponse = await fetchDashboardUsage(`/api/quota?${parameters}`, { signal, cache: "no-store", headers: !force && previousMetadata?.etag ? { "If-None-Match": previousMetadata.etag } : {} });
   const metadata = metadataResponse.status === 304 && previousMetadata ? previousMetadata.data : await readUsageResponse(metadataResponse);
   if (signal.aborted) return;
+  setPageLoading(false);
   quotaMetadataResponses.set(source, { data: metadata, etag: metadataResponse.headers.get("etag") || previousMetadata?.etag });
   const periods = weeklyQuotaPeriods(metadata);
   const reset = (periods.find((period) => sameQuotaReset(period.resetsAt, state.selectedQuotaReset)) || periods[0])?.resetsAt || null;
@@ -1971,6 +1990,7 @@ async function loadQuotaData(force, source, signal) {
   else if (displayed !== state.data) { state.data = displayed; render(); }
   parameters.delete("refresh");
   parameters.set("detail", "1");
+  parameters.set("forecast", "0");
   if (reset) parameters.set("period", reset);
   const response = await fetchDashboardUsage(`/api/quota?${parameters}`, { signal, cache: "no-store", headers: !force && cached?.etag ? { "If-None-Match": cached.etag } : {} });
   const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
@@ -2021,6 +2041,7 @@ async function loadData(force = false, silent = false) {
         const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
         if (controller.signal.aborted) return;
         data.requestKey = key;
+        data.requestSource = source;
         if (data.pageData?.view === "conversations") { state.page = data.pageData.page; data.requestKey = pageRequestKey(); }
         pageCache.delete(key); pageCache.set(key, {data, etag:response.headers?.get("etag") || (response.status === 304 ? cached?.etag : null)});
         while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
@@ -2037,7 +2058,7 @@ async function loadData(force = false, silent = false) {
         else { state.data = {...fallback.data,stale:true}; render(); }
       }
       if (missingPage && !fallback) pageError = t("load.error", { error: error.message });
-      if (quotaView && state.data?.quotaOnly && !state.data.quotaDetail) {
+      if (quotaView && state.data?.quotaOnly && (!state.data.quotaDetail || !sameQuotaReset(state.data.quotaDetail.reset, state.selectedQuotaReset))) {
         $("#quotaChart").innerHTML = `<p role="alert">${escapeHtml(t("load.error", { error: error.message }))}</p>`;
       }
       if (state.view === "project-groups") {
@@ -2064,6 +2085,7 @@ function pageQuery(view = state.view, id = null) {
   const range = dateRange(requestNow);
   const fixedEnd = state.transientRange || (state.period === "custom" && state.customRange.end);
   const zoom = state.chartZoom["#costChart"]?.at(-1);
+  const clearTableFilters = ["detail", "pricing"].includes(view) && state.view !== "conversations";
   let buckets = [];
   if (view === "overview") {
     const seed = state.period === "all" && state.data?.firstSessionAt ? [{timestamp:state.data.firstSessionAt}] : [];
@@ -2071,11 +2093,11 @@ function pageQuery(view = state.view, id = null) {
     const last = buckets.at(-1);
     if (!fixedEnd && last && last.end.getTime() <= requestNow.getTime() + 1) last.end = new Date(requestNow.getTime() + 60000);
   }
-  return { view, id, projectGroups: view === "project-groups" ? [] : effectiveProjectGroups(), start:view === "project-groups" ? null : range.start?.toISOString() || null, end:view === "project-groups" ? null : fixedEnd ? range.end?.toISOString() : null,
-    node:view === "detail" && state.view !== "conversations" ? "all" : state.node, model:view === "detail" && state.view !== "conversations" ? "all" : state.model, folders:view === "detail" && state.view !== "conversations" ? [] : [...state.folders].sort(), search:state.query, usageThreshold:state.usageThreshold,
+  return { view, id, pricingCompact:view === "pricing", projectGroups: view === "project-groups" ? [] : effectiveProjectGroups(), start:view === "project-groups" ? null : range.start?.toISOString() || null, end:view === "project-groups" ? null : fixedEnd ? range.end?.toISOString() : null,
+    node:clearTableFilters ? "all" : state.node, model:clearTableFilters ? "all" : state.model, folders:clearTableFilters ? [] : [...state.folders].sort(), search:clearTableFilters ? "" : state.query, usageThreshold:clearTableFilters ? 0 : state.usageThreshold,
     page:state.page, pageSize:state.pageSize, sortKey:state.sortKey, sortDirection:state.sortDirection,
     project:state.selectedProject?.key, locale:locale(), unknownProject:t("projects.unknown"), untitled:t("conversation.untitled"), localNode:t("node.local"),
-    projectFilter:view === "detail" && state.view !== "conversations" ? null : state.projectFilter?.key,
+    projectFilter:clearTableFilters ? null : state.projectFilter?.key,
     effortLabels:Object.fromEntries(["low","medium","high","xhigh","max","ultra"].map(e=>[e,effortLabel(e)])), pricing:state.pricing,
     buckets:buckets.map(b=>({start:b.start.toISOString(),end:b.end.toISOString(),label:b.label,granularity:b.granularity,inclusiveEnd:state.period==="custom" && b === buckets.at(-1)})) };
 }
@@ -2088,6 +2110,50 @@ function schedulePageLoad() {
   $("#freshness").textContent = t("quota.loading");
   pageLoadTimer = setTimeout(()=>void loadData(false,true),180);
 }
+let cachedPricing = null;
+
+function pricingRequestUrl() {
+  const params = new URLSearchParams({source:state.dataMode, query:JSON.stringify(pageQuery("pricing"))});
+  return `/api/page?${params}`;
+}
+
+async function loadPricingReport() {
+  const page = state.data;
+  const report = page?.pageData?.pricingReport;
+  if (state.view === "overview" && page.pageData?.view === "overview" && report && !page.stale && page.requestSource === state.dataMode) {
+    const query = pageQuery("pricing");
+    if (query.start === report.selection.start && query.end === report.selection.end &&
+        JSON.stringify(mergeApiPricing(query.pricing)) === JSON.stringify(report.pricing)) return page;
+  }
+  const url = pricingRequestUrl();
+  const view = state.view;
+  if (pricingRequest?.url !== url) {
+    const cached = cachedPricing?.url === url ? cachedPricing : null;
+    const promise = (async () => {
+      const response = await fetchDashboardUsage(url, {cache:"no-store", headers:cached ? {"If-None-Match":cached.etag} : {}});
+      if (response.status === 304 && cached) return cached.data;
+      const data = await readUsageResponse(response);
+      if (pricingRequest?.promise === promise) {
+        const etag = response.headers.get("etag");
+        cachedPricing = etag && !/\bno-store\b/i.test(response.headers.get("cache-control") || "") ? {url, etag, data} : null;
+      }
+      return data;
+    })();
+    pricingRequest = {url, promise};
+  }
+  const request = pricingRequest;
+  const current = () => state.view === view && state.data?.pageOnly && pricingRequestUrl() === url;
+  try {
+    const data = await request.promise;
+    return current() ? data : null;
+  } catch {
+    if (current()) toast(t("load.errorToast"));
+    return null;
+  } finally {
+    if (pricingRequest === request) pricingRequest = null;
+  }
+}
+
 async function loadPageExtras(view, id = null, signal) {
   try {
     const params = new URLSearchParams({source:state.dataMode, query:JSON.stringify(pageQuery(view,id))});
@@ -2111,8 +2177,8 @@ function applyTranslations() {
   document.title = isHostedRuntime() ? "Codex Usage Mesh" : t("app.title");
   if (isHostedRuntime()) {
     $(".brand strong").textContent = "Codex Usage Mesh";
-    $('[data-i18n="brand.tagline"]').dataset.i18n = "brand.taglineHosted";
-    $('[data-i18n="license.independent"]').dataset.i18n = "license.independentHosted";
+    $(".brand [data-i18n]").dataset.i18n = "brand.taglineHosted";
+    $(".site-footer [data-i18n]").dataset.i18n = "license.independentHosted";
   }
   $("#languageSelect").value = state.language;
   $("#timeFormatSelect").value = state.timeFormat;
@@ -2127,6 +2193,7 @@ function applyTranslations() {
   $("#nodeFilter").setAttribute("aria-label", t("filter.node"));
   $("#usageFilter").setAttribute("aria-label", t("filter.usage"));
   syncDataModeControls();
+  globalThis.CodexUsageThemeSync?.renderStatus(t);
   updateFolderFilterSummary();
   $("#searchInput").setAttribute("aria-label", t("search.aria"));
   $("#projectSearch")?.setAttribute("aria-label", t("search.projects"));
@@ -2156,6 +2223,8 @@ function initThemePicker() {
 }
 
 function syncDataModeControls() {
+  const privacy = t(state.dataMode === "centralized" ? "hero.privacyMesh" : "hero.privacy");
+  $$(".privacy-copy").forEach((element) => { element.textContent = privacy; });
   $$('[data-data-mode]').forEach((button) => {
     const supported = runtimeCapabilities.sources.includes(button.dataset.dataMode);
     const active = button.dataset.dataMode === state.dataMode;
@@ -2200,8 +2269,7 @@ function setCustomPanel(open) {
 function commitCustomRange() {
   const start = $("#customStart").value;
   if (!start) return;
-  let end = $("#customEndNow").checked ? null : $("#customEnd").value || toDateTimeLocalValue(new Date());
-  if (end && Date.parse(end) < Date.parse(start)) end = start;
+  const end = $("#customEndNow").checked ? null : $("#customEnd").value || toDateTimeLocalValue(new Date());
   state.customRange = normalizeCustomRange({ start, end });
   saveCustomRange();
   syncCustomRangeControls();
@@ -2231,7 +2299,7 @@ $("#modelFilter").addEventListener("change", (event) => { state.model = event.ta
 $("#nodeFilter").addEventListener("change", (event) => { state.node = event.target.value; state.page = 1; render(); });
 $("#folderFilterOptions").addEventListener("change", (event) => {
   const folder = event.target.value;
-  if (!folder) return;
+  if (!event.target.matches('input[type="checkbox"]')) return;
   state.projectFilter = null;
   if (event.target.checked) state.folders.add(folder); else state.folders.delete(folder);
   state.page = 1;
@@ -2288,9 +2356,10 @@ $("#resetPricing").addEventListener("click", () => {
 $("#pricingMode").addEventListener("change", () => { $("#pricingRows").hidden = $("#pricingMode").value !== "custom"; });
 $("#pricingHistoryModel").addEventListener("change", () => { $("#pricingHistory").innerHTML = pricingHistoryMarkup(t, $("#pricingHistoryModel").value); });
 $("#exportPricing").addEventListener("click", async () => {
-  if (state.data?.pageOnly) { pricingData = await loadPageExtras("pricing"); if (!pricingData) return; }
-  const { range, calls } = pricingSelection();
-  const report = createPricingReport(calls, state.pricing, { start: range.start?.toISOString() || null, end: range.end?.toISOString() || null });
+  const data = state.data?.pageOnly ? await loadPricingReport() : state.data;
+  if (!data) return;
+  const { range, calls } = pricingSelection(data);
+  const report = calls.pricingReport || createPricingReport(calls, state.pricing, { start: range.start?.toISOString() || null, end: range.end?.toISOString() || null });
   const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
   const link = document.createElement("a"); link.href = url; link.download = `codex-pricing-${report.catalogVersion}.json`;
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast(t("dated.exported"));
@@ -2481,6 +2550,7 @@ document.addEventListener("visibilitychange", () => {
 let pollRequest = null;
 
 async function pollForNewData() {
+  if (pricingRequest) return;
   if (pollRequest) return pollRequest;
   pollRequest = (async () => {
     try {

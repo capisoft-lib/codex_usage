@@ -1275,7 +1275,7 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
   main { width: calc(100% - 24px); padding-top: 18px; }
   .site-footer { width: calc(100% - 24px); align-items: flex-start; flex-direction: column; }
   .topbar { min-height: 98px; height: auto; padding: 8px 12px; grid-template-columns: auto 1fr auto; row-gap: 7px; }
-  .periods { justify-self: center; grid-column: 1 / -1; }
+  .periods { justify-self: stretch; grid-column: 1 / -1; min-width: 0; flex-wrap: wrap; justify-content: center; }
   .data-mode-switch { grid-column: 1 / 3; grid-row: 1; justify-self: start; }
   .actions { grid-column: 3; grid-row: 1; }
   .periods button { padding: 7px 8px; font-size: 11px; }
@@ -1327,8 +1327,8 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
 @media (max-width: 430px) {
   .pwa-install-toast { grid-template-columns: 40px minmax(0, 1fr) 26px; gap: 10px; padding: 13px; }
   .pwa-install-toast-icon { width: 40px; height: 40px; border-radius: 10px; }
-  .topbar { grid-template-columns: 1fr auto; }
-  .periods { justify-self: start; }
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .periods { justify-content: flex-start; }
   .data-mode-switch { grid-column: 1 / -1; }
   .actions { grid-column: 2; }
   .language-select { display: block; width: 48px; }
@@ -1352,7 +1352,7 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
 .migration-content progress { width: 100%; accent-color: var(--accent); }
 .data-region, .table-wrap { position: relative; min-width: 0; }
 .data-region { display: grid; }
-.activity-panel > .data-region { flex: 1 1 auto; }
+.activity-panel > .data-region { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); }
 .region-loading { min-height: 160px; }
 .region-loader { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; background: var(--surface); color: var(--muted); text-align: center; border-radius: inherit; font-size: 12px; }
 .region-loading [aria-busy="true"] { visibility: hidden; pointer-events: none; }

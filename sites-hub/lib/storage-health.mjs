@@ -3,8 +3,14 @@ export function temporaryStorageError(error) {
 }
 
 function diagnostic(error, route, attempt) {
-  const reference = String(error?.message || '').match(/reference\s*=\s*([a-z0-9_-]+)/i)?.[1];
-  return {route, attempt, code:temporaryStorageError(error) ? 'storage_unavailable' : 'storage_error', ...(reference ? {reference} : {})};
+  const message = String(error?.message || '');
+  const reference = message.match(/reference\s*=\s*([a-z0-9_-]+)/i)?.[1];
+  const reason = /overloaded/i.test(message) ? 'overloaded'
+    : /SQLITE_BUSY|database is locked/i.test(message) ? 'busy'
+    : /timeout/i.test(message) ? 'timeout'
+    : /reset/i.test(message) ? 'reset'
+    : /internal error/i.test(message) ? 'internal' : 'other';
+  return {route, attempt, reason, code:temporaryStorageError(error) ? 'storage_unavailable' : 'storage_error', ...(reference ? {reference} : {})};
 }
 
 export async function retryStorageRead(work, {route = 'D1 read', logger = console, sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms))} = {}) {

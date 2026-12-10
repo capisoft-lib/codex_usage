@@ -27,7 +27,7 @@ export function createMiniData({ fetchJson, onChange, now = Date.now }) {
       const requested = source;
       pending = (async () => {
         try {
-          const data = await fetchJson(`./api/usage?source=${encodeURIComponent(requested)}`);
+          const data = await fetchJson(`/api/quota?source=${encodeURIComponent(requested)}`);
           if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid usage response");
           if (requested === source) snapshot = { data, error: false, receivedAt: now(), source };
         } catch {

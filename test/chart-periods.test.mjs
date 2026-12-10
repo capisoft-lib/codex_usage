@@ -4,10 +4,12 @@ import test from "node:test";
 import vm from "node:vm";
 import { resolveDateRange, timestampInRange } from "../public/date-range.js";
 import { timeFormatOptions } from "../public/quota-display.js";
+import { createPageData } from "../public/page-data.js";
 import * as visualization from "../public/visualization.js";
 
 const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 const bucketSource = app.slice(app.indexOf("function bucketsFor("), app.indexOf("function hourlyBucketsFor("));
+const customBucketSource = app.slice(app.indexOf("function customBucketsFor("), app.indexOf("function renderCostChart("));
 const renderSource = app.slice(app.indexOf("function renderCostChart("), app.indexOf("function renderTable("));
 const visualizationBindings = Object.fromEntries(app.match(/import \{ ([^}]+) \} from "\.\/visualization\.js";/)[1]
   .split(", ").map((name) => [name, visualization[name]]));
@@ -124,6 +126,55 @@ test("short runtime chart periods keep their existing hourly and daily grouping"
     assert.equal(buckets.length, count);
     assert.ok(buckets.every((bucket) => bucket.granularity === granularity));
   }
+});
+
+test("today covers every local hour exactly once across both Paris clock changes", () => {
+  const previous = process.env.TZ;
+  process.env.TZ = "Europe/Paris";
+  try {
+    for (const [instant, count] of [["2026-03-29T10:00:00+02:00", 23], ["2026-10-25T23:30:00+01:00", 25]]) {
+      const now = new Date(instant);
+      const start = new Date(now); start.setHours(0, 0, 0, 0);
+      const end = new Date(start); end.setDate(end.getDate() + 1);
+      const calls = Array.from({ length: count * 2 }, (_, index) => callAt(String(index), new Date(start.getTime() + index * 30 * 60_000)));
+      const buckets = runtimeBuckets(now)(calls, "today");
+      assert.equal(buckets.length, count);
+      assert.equal(buckets[0].start.getTime(), start.getTime());
+      assert.equal(buckets.at(-1).end.getTime(), end.getTime());
+      assert.deepEqual(ids(buckets), calls.map(call => call.id).sort());
+      assert.equal(new Set(buckets.map(bucket => bucket.label)).size, count);
+      for (let index = 1; index < count; index++) assert.equal(buckets[index - 1].end.getTime(), buckets[index].start.getTime());
+      const builder = createPageData({ sessions: [] }, {
+        view: "overview", start: start.toISOString(), end: end.toISOString(),
+        buckets: buckets.map(bucket => ({ start: bucket.start.toISOString(), end: bucket.end.toISOString() })),
+      });
+      builder.add({ id: "fixture", calls, turns: [] });
+      const data = builder.finish();
+      assert.equal(data.pageData.totals.count, calls.length);
+      assert.equal(data.pageData.buckets.reduce((sum, bucket) => sum + bucket.summary.count, 0), calls.length);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
+
+test("single-instant custom selections produce a valid page query and chart without broadening the filter", () => {
+  const start = new Date("2026-12-10T12:00:00Z");
+  const calls = [-1, 0, 1].map(offset => ({ ...callAt(String(offset), new Date(start.getTime() + offset)), model: "gpt-6.1-sol", usage: { inputTokens: 10, outputTokens: 0, totalTokens: 10 } }));
+  const customBuckets = vm.runInNewContext(`(${customBucketSource})`, { Date, locale: () => "en-US", clockOptions: options => options });
+  const buckets = customBuckets(calls, { start, end: start });
+  assert.equal(buckets.length, 1);
+  assert.ok(buckets[0].end > buckets[0].start);
+  assert.deepEqual(ids(buckets), ["0"]);
+  const builder = createPageData({ sessions: [] }, {
+    view: "overview", start: start.toISOString(), end: start.toISOString(),
+    buckets: buckets.map(bucket => ({ start: bucket.start.toISOString(), end: bucket.end.toISOString(), inclusiveEnd: true })),
+  });
+  builder.add({ id: "fixture", calls, turns: [] });
+  const data = builder.finish();
+  assert.equal(data.pageData.totals.count, 1);
+  assert.equal(data.pageData.buckets[0].summary.count, 1);
 });
 
 test("runtime renders every historical month and preserves the selected period through zoom and back", () => {

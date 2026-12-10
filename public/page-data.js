@@ -3,16 +3,18 @@ import { apiCostOfCalls, mergeApiPricing } from './api-pricing.js';
 import { codexCreditsOfCalls, usageProfilesOfCalls, compareUsageProfiles } from './usage-pricing.js';
 import { projectIdentity, normalizeProjectGroups, OVERVIEW_PROJECT_LIMIT } from './project-identity.js';
 import { projectQuotaWindow, projectQuotaReading, quotaObservationInterval } from './project-allocation.js';
+import { createPricingReportAccumulator } from './pricing-ui.js';
 
 export function parsePageQuery(value) {
   const q = typeof value === 'string' ? JSON.parse(value) : value;
   if (!q || !['project-groups', 'overview', 'projects', 'conversations', 'settings', 'detail', 'pricing'].includes(q.view)) throw new Error('Invalid page');
   if (['id','node','model','projectFilter'].some(key=>q[key]!=null && typeof q[key]!=='string') || (q.folders!=null && (!Array.isArray(q.folders) || q.folders.some(value=>typeof value!=='string')))) throw new Error('Invalid filters');
+  if (q.pricingCompact != null && typeof q.pricingCompact !== 'boolean') throw new Error('Invalid pricing report');
   const start = q.start == null ? -Infinity : Date.parse(q.start);
   const end = q.end == null ? Infinity : Date.parse(q.end);
   if (Number.isNaN(start) || Number.isNaN(end) || start > end) throw new Error('Invalid range');
   if (q.buckets && (!Array.isArray(q.buckets) || q.buckets.length > 400 || q.buckets.some(b => !Number.isFinite(Date.parse(b.start)) || !Number.isFinite(Date.parse(b.end)) || Date.parse(b.start) >= Date.parse(b.end)))) throw new Error('Invalid buckets');
-  return { ...q, projectGroups: normalizeProjectGroups(q.projectGroups || []), start, end, page: Math.max(1, Math.floor(Number(q.page) || 1)), pageSize: Math.min(100, Math.max(1, Math.floor(Number(q.pageSize) || 25))), folders: Array.isArray(q.folders) ? q.folders : [], pricing: mergeApiPricing(q.pricing) };
+  return { ...q, pricingCompact:q.view === 'pricing' && q.pricingCompact === true, projectGroups: normalizeProjectGroups(q.projectGroups || []), start, end, page: Math.max(1, Math.floor(Number(q.page) || 1)), pageSize: Math.min(100, Math.max(1, Math.floor(Number(q.pageSize) || 25))), folders: Array.isArray(q.folders) ? q.folders : [], pricing: mergeApiPricing(q.pricing) };
 }
 
 export function pageMetadata(data) {
@@ -30,16 +32,21 @@ function compactPrice(price) {
   delete summary.ratesUsed; delete summary.usageByRate; delete summary.unratedReasons;
   return summary;
 }
-function summarize(calls, pricing, cache = null) {
+function rawSummary(calls, api, credits) {
+  return { cost: compactPrice(api), credits: compactPrice(credits), usage: usageOf(calls), profiles: usageProfilesOfCalls(calls), count: calls.length, lastCall: calls.map(c => c.timestamp).sort().at(-1) || null };
+}
+function summarize(calls, pricing, cache = null, report = null) {
   if (calls.some(call => call._count != null)) {
     const total = summarize([], pricing), profiles = new Map();
     for (const call of calls) {
       const count = call._count ?? 1;
       const key = cache && JSON.stringify([call.timestamp,call.model,call.effort,call.serviceTier,count,call.usage,call._totals]);
-      let one = cache?.get(key);
-      if (!one) {
-        one = summarize([{ ...call, _count: undefined,
-          ...(call._totals ? {usage:call._totals,_contextInputTokens:call.usage.inputTokens} : {}) }], pricing);
+      let entry = cache?.get(key);
+      if (!entry || (report && !entry.api)) {
+        const values = [{ ...call, _count: undefined,
+          ...(call._totals ? {usage:call._totals,_contextInputTokens:call.usage.inputTokens} : {}) }];
+        const api = apiCostOfCalls(values, pricing), credits = codexCreditsOfCalls(values);
+        const one = rawSummary(values, api, credits);
         for (const object of [one.cost, one.credits, one.usage]) {
           for (const key of Object.keys(object)) {
             if (typeof object[key] === 'number' && !['officialCoverage','catalogVersion'].includes(key)
@@ -48,8 +55,11 @@ function summarize(calls, pricing, cache = null) {
         }
         one.count = count;
         // Request-local and bounded; prices and user overrides never cross requests.
-        if (cache) { if (cache.size >= 512) cache.delete(cache.keys().next().value); cache.set(key,one); }
+        entry = report ? {one, api, credits} : {one};
+        if (cache) { if (cache.size >= 512) cache.delete(cache.keys().next().value); cache.set(key,entry); }
       }
+      const one = entry.one;
+      report?.addPriced(call, entry.api, entry.credits);
       mergeSummary(total, one);
       for (const profile of one.profiles) {
         const key = JSON.stringify([profile.model,profile.effort,profile.tier,profile.multiplier]);
@@ -60,7 +70,12 @@ function summarize(calls, pricing, cache = null) {
     total.profiles = [...profiles.values()].sort(compareUsageProfiles);
     return total;
   }
-  return { cost: compactPrice(apiCostOfCalls(calls, pricing)), credits: compactPrice(codexCreditsOfCalls(calls)), usage: usageOf(calls), profiles: usageProfilesOfCalls(calls), count: calls.length, lastCall: calls.map(c => c.timestamp).sort().at(-1) || null };
+  const api = apiCostOfCalls(calls, pricing), credits = codexCreditsOfCalls(calls);
+  if (report) {
+    if (calls.length === 1) report.addPriced(calls[0], api, credits);
+    else report.add(calls);
+  }
+  return rawSummary(calls, api, credits);
 }
 function addTotals(target, source) {
   for (const key of Object.keys(source)) if (typeof source[key] === 'number' && !['officialCoverage', 'catalogVersion'].includes(key)) target[key] = (target[key] || 0) + source[key];
@@ -80,12 +95,29 @@ const normalized = (v, locale) => String(v || '').normalize('NFD').replace(/\p{D
 export function createPageData(metadata, query, now = new Date()) {
   const q = parsePageQuery(query);
   const summaryCache = new Map();
-  const summarizeCalls = calls => summarize(calls, q.pricing, summaryCache);
+  const summarizeCalls = (calls, report = null) => summarize(calls, q.pricing, summaryCache, report);
   const data = pageMetadata(metadata);
   const totals = summarize([], q.pricing);
   const groups = new Map(), models = new Set(), folders = new Set(), rows = [];
   const buckets = (q.buckets || []).map(b => ({ ...b, summary: summarize([], q.pricing) }));
   const rawSessions = [];
+  const overviewPricing = q.view === 'overview' && q.start === 0 && q.end === Infinity;
+  const pricingReport = q.pricingCompact || overviewPricing ? createPricingReportAccumulator(q.pricing, {
+    start: Number.isFinite(q.start) ? new Date(q.start).toISOString() : null,
+    end: Number.isFinite(q.end) ? new Date(q.end).toISOString() : null,
+  }) : null;
+  const pricingModels = new Set(), pricingEfforts = new Map();
+  const needsConversationFilter = Boolean(q.search) || Number(q.usageThreshold) > 0;
+  function addPricingCalls(calls) {
+    if (!overviewPricing) pricingReport.add(calls);
+    for (const call of calls) {
+      if (call.model) pricingModels.add(call.model);
+      if (call.effort) pricingEfforts.set(JSON.stringify([call.model, call.effort]), {model:call.model,effort:call.effort});
+    }
+  }
+  function pricingFields() {
+    return {pricingReport:pricingReport.finish(), pricingModels:[...pricingModels].sort(), pricingEfforts:[...pricingEfforts.values()]};
+  }
   const projectCatalog = new Map();
   const weekly = ['overview', 'projects'].includes(q.view) ? projectQuotaWindow(metadata, q.start, q.end, now) : null;
   const projectCallBounds = new Map();
@@ -130,22 +162,32 @@ export function createPageData(metadata, query, now = new Date()) {
       const scoped = ['conversations', 'detail', 'pricing'].includes(q.view);
       if (scoped && q.node && q.node !== 'all' && session.nodeId !== q.node) return;
       if (scoped && q.folders.length && !q.folders.includes(session.cwd || '')) return;
-      const identity = projectIdentity(session, q.unknownProject || 'No project', q.projectGroups);
-      if (scoped && q.projectFilter && identity.key !== q.projectFilter) return;
       const calls = (session.calls || []).filter(c => inRange(c.timestamp) && (!scoped || !q.model || q.model === 'all' || c.model === q.model));
       if (!calls.length) return;
-      const turns = (session.turns || []).filter(t => inRange(t.startedAt) && (!scoped || !q.model || q.model === 'all' || t.model === q.model));
-      const summary = summarizeCalls(calls);
-      const row = { id: session.id, sourceSessionId: session.sourceSessionId, title: conversationTitle(session), nodeId: session.nodeId, nodeAlias: session.nodeAlias, cwd: session.cwd, projectName: session.projectName, projectGitHubUrl: session.projectGitHubUrl, startedAt: session.startedAt, models: [...new Set(calls.map(c => c.model))], summary, usage: summary.usage, modelCalls: summary.count, exchanges: turns.reduce((n,t)=>n+(t._count ?? 1),0), durationMs: turns.reduce((n, t) => n + (t.durationMs || 0), 0), calls: [], turns: [] };
-      if (['detail', 'pricing'].includes(q.view)) { rawSessions.push({ ...row, calls, turns }); return; }
-      if (q.view === 'conversations') {
-        const profiles = summary.profiles.map(p => `${p.model} ${(q.effortLabels || {})[p.effort] || p.effort || ''} ${p.tier}`).join(' ');
-        const title = row.title === 'Conversation sans titre' ? q.untitled : row.title;
-        const haystack = normalized(`${title} ${row.nodeAlias || q.localNode || ''} ${row.models.join(', ')} ${profiles} ${row.cwd || ''}`, q.locale);
-        if (summary.usage.totalTokens < (Number(q.usageThreshold) || 0) || (q.search && !haystack.includes(normalized(q.search, q.locale)))) return;
-        rows.push({ ...row, tableTitle: title, tableProject: identity.name });
+      if (q.pricingCompact && !needsConversationFilter && !q.projectFilter) {
+        addPricingCalls(calls);
         return;
       }
+      const identity = projectIdentity(session, q.unknownProject || 'No project', q.projectGroups);
+      if (scoped && q.projectFilter && identity.key !== q.projectFilter) return;
+      const turns = (session.turns || []).filter(t => inRange(t.startedAt) && (!scoped || !q.model || q.model === 'all' || t.model === q.model));
+      const summary = summarizeCalls(calls, overviewPricing ? pricingReport : null);
+      const row = { id: session.id, sourceSessionId: session.sourceSessionId, title: conversationTitle(session), nodeId: session.nodeId, nodeAlias: session.nodeAlias, cwd: session.cwd, projectName: session.projectName, projectGitHubUrl: session.projectGitHubUrl, startedAt: session.startedAt, models: [...new Set(calls.map(c => c.model))], summary, usage: summary.usage, modelCalls: summary.count, exchanges: turns.reduce((n,t)=>n+(t._count ?? 1),0), durationMs: turns.reduce((n, t) => n + (t.durationMs || 0), 0), calls: [], turns: [] };
+      if (['conversations', 'pricing'].includes(q.view)) {
+        const profiles = summary.profiles.map(p => `${p.model} ${(q.effortLabels || {})[p.effort] || p.effort || ''} ${p.tier}`).join(' ');
+        const title = row.title === 'Conversation sans titre' ? q.untitled : row.title;
+        const haystack = normalized(`${title} ${row.nodeAlias || q.localNode || ''} ${identity.name} ${row.models.join(', ')} ${profiles} ${row.cwd || ''}`, q.locale);
+        if (summary.usage.totalTokens < (Number(q.usageThreshold) || 0) || (q.search && !haystack.includes(normalized(q.search, q.locale)))) return;
+        if (q.view === 'conversations') {
+          rows.push({ ...row, tableTitle: title, tableProject: identity.name });
+          return;
+        }
+      }
+      if (pricingReport) {
+        addPricingCalls(calls);
+        if (q.pricingCompact) return;
+      }
+      if (['detail', 'pricing'].includes(q.view)) { rawSessions.push({ ...row, calls, turns }); return; }
       matched++;
       mergeSummary(totals, summary);
       let group = groups.get(identity.key);
@@ -167,6 +209,7 @@ export function createPageData(metadata, query, now = new Date()) {
     finish() {
       if (q.view === "project-groups") return { ...data, sessions: [], pageData: { view: q.view, projectCatalog: [...projectCatalog.values()] } };
       const filters = { models: [...models].sort(), folders: [...folders].sort() };
+      if (q.pricingCompact) return { ...data, sessions: [], pageData: { view:q.view, filters, ...pricingFields() } };
       if (['detail', 'pricing'].includes(q.view)) return { ...data, sessions: rawSessions, pageData: { view: q.view, filters } };
       if (q.view === 'conversations') {
         const value = r => ({ title: r.tableTitle, node: r.nodeAlias || q.localNode, project: r.tableProject, model: r.models.join(', ') || 'unknown', lastCall: Date.parse(r.summary.lastCall) || 0, exchanges: r.exchanges, calls: r.modelCalls, tokens: r.usage.totalTokens, duration: r.durationMs, cost: r.summary.cost.cost })[q.sortKey || 'lastCall'];
@@ -180,7 +223,7 @@ export function createPageData(metadata, query, now = new Date()) {
         return reading ? [[key, reading]] : [];
       })) } : null;
       const serializeGroup = g => ({ ...g, paths: [...g.paths], sessions: g.key === q.project ? g.sessions : [], models: [...g.models].map(([model, summary]) => ({model, summary})), cost: g.summary.cost, calls: [] });
-      return { ...data, sessions: q.view === 'overview' ? rows : [], pageData: { view: q.view, totals, matched, projectCount: projects.length, projects: (q.view === 'overview' ? projects.slice(0, OVERVIEW_PROJECT_LIMIT) : projects).map(serializeGroup), projectQuota, buckets, filters } };
+      return { ...data, sessions: q.view === 'overview' ? rows : [], pageData: { view: q.view, totals, matched, projectCount: projects.length, projects: (q.view === 'overview' ? projects.slice(0, OVERVIEW_PROJECT_LIMIT) : projects).map(serializeGroup), projectQuota, buckets, filters, ...(overviewPricing ? pricingFields() : {}) } };
     },
   };
 }

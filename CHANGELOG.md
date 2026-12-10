@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.7.10 — 2026-12-10
+
+### Dashboard and quota
+
+- Limit Cloudflare D1 detail reads to the selected quota week and retain the observations used by the quota chart. Weekly capacity estimates use the subscription rates for Fast and Ultrafast calls.
+- Load machine administration from per-machine totals. Failed reads show unavailable counts and a retry button. Adding or revoking a machine reports network errors, and used or expired enrollment commands are cleared and checked before copying.
+- Restore quota readings in the hosted mini window and show the actual model names in the quota pricing dialog.
+- Search conversations by the displayed project name, select sessions without a working folder, and apply the same search and usage filters to pricing details and JSON exports.
+- Handle equal or reversed custom date bounds and count each local hour once across daylight-saving changes.
+- Keep period controls within the mobile viewport, show the hosted privacy label after source detection, and retry theme synchronization after temporary storage failures.
+- Cache the quota plan module for offline use, keep separate offline pages for the dashboard and mini window, and preserve caches owned by other applications.
+
+### Performance
+
+- Reuse the pricing report from the loaded all-history overview when opening the dialog or exporting JSON. Those actions need no additional pricing request. Other selections revalidate their report and share concurrent requests. [Dashboard fixes and verification](https://github.com/capisoft-lib/codex_usage/pull/75)
+
+### Security
+
+- Update both container images to Node.js 22.24.0 and require the patched Alpine BusyBox and OpenSSL packages. Update Electron to 44.12.2 and the build dependencies cross-spawn, minimatch, Terser and ws. [Security changes and verification](https://github.com/capisoft-lib/codex_usage/pull/74)
 
 ## 1.7.9 — 2026-11-23
 

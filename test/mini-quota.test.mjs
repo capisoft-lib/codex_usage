@@ -9,6 +9,7 @@ test("remote URLs opt out of local startup, respect paths, and reject embedded c
   assert.equal(address.external, true);
   assert.equal(address.baseUrl, "https://example.test/codex/");
   assert.equal(remoteApiUrl(address.baseUrl, "usage?source=centralized"), "https://example.test/codex/api/usage?source=centralized");
+  assert.equal(remoteApiUrl(address.baseUrl, "quota?source=centralized"), "https://example.test/codex/api/quota?source=centralized");
   assert.equal(desktopAddress({ DASHBOARD_URL: "http://localhost:9000" }).baseUrl, "http://localhost:9000/");
   assert.equal(desktopAddress({}, ["--url=https://example.test/index.html"]).baseUrl, "https://example.test/");
   for (const url of ["file:///etc/passwd", "https://user:pass@example.test", "https://example.test/?token=secret", "https://example.test/#token"]) {
@@ -57,6 +58,23 @@ test("hosted mini uses centralized capabilities and local mini respects explicit
   assert.equal(selectMiniSource({ apiVersion: 1, sources: ["centralized"], defaultSource: "centralized" }, "local"), "centralized");
   assert.equal(selectMiniSource({ apiVersion: 1, sources: ["local", "centralized"], defaultSource: "local" }, "centralized"), "centralized");
   assert.throws(() => selectMiniSource({ apiVersion: 1, sources: [] }, "local"));
+});
+
+test("mini loads quota metadata from the origin API on hosted and local pages", async () => {
+  const requested = [];
+  const model = createMiniData({ onChange() {}, fetchJson: async (url) => {
+    requested.push(url);
+    return { weeklyQuota: { remainingPercent: 42 }, sessions: [] };
+  } });
+  model.setSource("centralized");
+  await model.load();
+  assert.equal(requested[0], "/api/quota?source=centralized");
+  assert.equal(new URL(requested[0], "https://example.test/dashboard/mini").pathname, "/api/quota");
+  assert.equal(new URL(requested[0], "http://localhost:4317/mini.html").pathname, "/api/quota");
+  assert.equal(model.snapshot.data.weeklyQuota.remainingPercent, 42);
+  model.setSource("local");
+  await model.load();
+  assert.equal(requested[1], "/api/quota?source=local");
 });
 
 test("mini and dashboard share weekly rollover, unknown short reset, and countdown boundaries", () => {

@@ -123,14 +123,15 @@ export async function readSessionSlices(
     SELECT json_group_array(DISTINCT c.timestamp_ms) FROM usage_calls c
     WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range}))))` : callsOnly
     ? `json_object('calls',json(${calls}))`
-    : `json_patch(s.snapshot_json,json_object('models',json(${models}),'calls',json(${calls}),'turns',json(${turns})))`;
+    : `json_patch(s.snapshot_json,json_object('models',json(${models}),'calls',json(${calls}),'turns',json(${options.includeTurns === false ? "'[]'" : turns})))`;
   let cursorNode = "",
     cursorSession = "";
   // Summary pages transfer compact aggregates, so use fewer D1 round trips.
   // Raw detail/export reads keep the smaller memory-bounded batches.
   const batchSize = options.callTimes ? 512 : options.aggregate ? 1024 : 128;
+  const projectionModelParameters = callsOnly || options.includeTurns === false ? 1 : 2;
   for (;;) {
-    const values = model ? (callsOnly ? [model] : [model, model]) : [];
+    const values = model ? Array(projectionModelParameters).fill(model) : [];
     values.push(owner, cursorNode, cursorSession);
     let where = "";
     if (id) {
@@ -166,7 +167,7 @@ export async function readSessionSlices(
       SELECT s.node_id,s.session_id,${projection} AS snapshot_json FROM page s
       ORDER BY s.node_id,s.session_id`,
       )
-      .bind(...(model ? [...values.slice(callsOnly ? 1 : 2), ...values.slice(0, callsOnly ? 1 : 2)] : values))
+      .bind(...(model ? [...values.slice(projectionModelParameters), ...values.slice(0, projectionModelParameters)] : values))
       .all();
     const rows = result.results || [];
     for (const row of rows) await consume(row);
@@ -226,6 +227,34 @@ export async function readQuotaCalls(database, owner, from, to, consume) {
       if (rows.length < batchSize) break;
       cursor = [rows.at(-1).n, rows.at(-1).s, rows.at(-1).o];
     }
+}
+
+// The dashboard derives its forecast from quota observations. Its cost and
+// token charts need only dated calls inside the selected half-open week.
+export async function readQuotaWeek(database, owner, nodes, start, end) {
+  await migrateLegacySessions(database, owner);
+  const calls = [];
+  const pageSize = 1024;
+  for (const node of nodes) {
+    if (node.revokedAt) continue;
+    let cursor = null;
+    for (;;) {
+      const {results} = await database.prepare(`SELECT c.timestamp_ms, c.session_id, c.rowid AS cursor_id,
+        c.timestamp, c.model, c.effort, c.service_tier, c.input_tokens, c.cached_input_tokens,
+        c.output_tokens, c.reasoning_output_tokens, c.total_tokens, c.cache_write_input_tokens
+        FROM usage_calls c INDEXED BY usage_calls_node_time JOIN mesh_nodes n ON n.id=c.node_id
+        WHERE n.owner_id=? AND n.revoked_at IS NULL AND c.node_id=?
+        AND c.timestamp_ms>=? AND c.timestamp_ms<?
+        ${cursor ? 'AND (c.timestamp_ms,c.session_id,c.rowid)>(?,?,?)' : ''}
+        ORDER BY c.timestamp_ms,c.session_id,c.rowid LIMIT ${pageSize}`)
+        .bind(owner, node.id, cursor ? cursor[0] : start, end, ...(cursor || [])).all();
+      for (const row of results) calls.push(callFromRow(row));
+      if (results.length < pageSize) break;
+      const last = results.at(-1);
+      cursor = [last.timestamp_ms, last.session_id, last.cursor_id];
+    }
+  }
+  return calls;
 }
 
 // Forecast calibration only needs totals inside each observation window. One
