@@ -26,7 +26,7 @@ export function desktopAddress(env = process.env, args = []) {
 }
 
 export function remoteApiUrl(baseUrl, endpoint) {
-  if (endpoint !== "capabilities" && !/^usage\?source=(local|centralized)$/.test(endpoint)) {
+  if (endpoint !== "capabilities" && !/^(usage|quota)\?source=(local|centralized)$/.test(endpoint)) {
     throw new Error("Unsupported dashboard request.");
   }
   return new URL(`api/${endpoint}`, baseUrl).href;

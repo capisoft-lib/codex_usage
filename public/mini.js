@@ -74,7 +74,7 @@ function render() {
 
 async function fetchJson(url) {
   if (globalThis.CodexDesktop) {
-    const result = await globalThis.CodexDesktop.request(url.replace("./api/", ""));
+    const result = await globalThis.CodexDesktop.request(url.replace(/^\.?\/api\//, ""));
     associationRequired = Boolean(result.associationRequired);
     if (associationRequired) model.clear();
     if (!result.ok) throw new Error(associationRequired ? "Association required" : "Dashboard unavailable");
@@ -88,7 +88,7 @@ async function fetchJson(url) {
 const model = createMiniData({ fetchJson, onChange: render });
 async function load() {
   try {
-    if (!capabilities) capabilities = await fetchJson("./api/capabilities");
+    if (!capabilities) capabilities = await fetchJson("/api/capabilities");
     const requested = params.get("source") || stored("codex-usage-data-mode");
     model.setSource(selectMiniSource(capabilities, requested));
     failedInitialization = false;

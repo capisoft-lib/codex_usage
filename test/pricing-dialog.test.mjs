@@ -64,3 +64,25 @@ test("editing a model price keeps untouched effort rows inherited and preserves 
   context.savePricing();
   assert.equal(apiPriceFor(state.pricing, 'gpt-6-astra', 'high').output, 19);
 });
+
+test('quota pricing derives model controls from calls when the weekly synthetic session has no model list', async () => {
+  const elements = new Map();
+  const $ = key => {
+    if (!elements.has(key)) elements.set(key,{showModal(){this.open=true;}});
+    return elements.get(key);
+  };
+  const state = {pricing:mergeApiPricing(),data:{quotaOnly:true,sessions:[{
+    id:'quota-window',calls:[{model:'gpt-6.1-sol',effort:'high'}],turns:[],
+  }]}};
+  const context = vm.createContext({
+    state,$,apiPriceFor,PRICING_CATALOG,pricingHistoryMarkup,pricingCatalogLabel,pricingDiagnosticsMarkup,
+    pricingSelection:()=>({calls:[]}),effortPriceKey:(model,effort)=>`${model}::${effort}`,effortLabel:String,
+    escapeHtml:String,t:key=>PRICING_I18N.en[key]||key,
+  });
+  vm.runInContext(source,context);
+  await context.openPricing();
+  assert.equal($('#pricingDialog').open,true);
+  assert.match($('#pricingRows').innerHTML,/data-price-key="gpt-6.1-sol"/);
+  assert.match($('#pricingRows').innerHTML,/data-price-key="gpt-6.1-sol::high"/);
+  assert.ok(!$('#pricingRows').innerHTML.includes('undefined'));
+});

@@ -154,7 +154,7 @@ async function routeApi(request, response, url) {
     let builder;
     try { builder = createPageData(safeMetadata, raw); } catch { sendJson(response, 400, { error: "Filtres invalides." }); return true; }
     const q = builder.query;
-    if (database && !['settings','detail','pricing'].includes(q.view) && q.end-q.start >= 86400000) {
+    if (database && (!['settings','detail','pricing'].includes(q.view) || q.pricingCompact) && q.end-q.start >= 86400000) {
       await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
     }
     const etag = `"${createHash("sha256").update(JSON.stringify([data.generatedAt, data.analyzerVersion, data.revision, raw, builder.weekly])).digest("hex")}"`;
@@ -168,7 +168,7 @@ async function routeApi(request, response, url) {
           let session = JSON.parse(row.snapshot_json);
           if(meshHub) session = {...session,id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id,nodeAlias:nodes.get(row.node_id)?.alias};
           builder.add({...toPublicUsage({sessions:[session]}).sessions[0],calls:session.calls,turns:session.turns});
-        },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:meshHub?q.node:null,folders:q.folders}:{}),sessionId:meshHub?null:q.id,aggregate:!['detail','pricing'].includes(q.view),buckets:q.buckets,prepareCache:false});
+        },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:meshHub?q.node:null,folders:q.folders}:{}),sessionId:meshHub?null:q.id,aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),includeTurns:!q.pricingCompact,buckets:q.buckets,prepareCache:false});
         if(q.view==='conversations') {
           const filters = await readFilters(database,LOCAL_OWNER);
           for(const cwd of filters.folders) builder.add({cwd,models:filters.models,calls:[],turns:[]});

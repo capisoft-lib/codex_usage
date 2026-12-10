@@ -74,3 +74,31 @@ export async function aggregateUsageForOwner(ownerId: string) {
   },false,{allSessions:true});
   return { ...metadata, quotaOnly: false, sessions: sessions.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))) };
 }
+
+export async function administrationSummaryForOwner(ownerId: string) {
+  const metadata = await quotaMetadataForOwner(ownerId, false, false);
+  // Session snapshots retain their top-level totals after relational migration.
+  // Older snapshots can fall back to their arrays or indexed relational rows.
+  // Only one aggregate row per machine leaves D1.
+  const summary = await db().prepare(`SELECT s.node_id AS nodeId, COUNT(*) AS sessionCount,
+    SUM(coalesce(json_extract(s.snapshot_json,'$.modelCalls'),
+      json_array_length(s.snapshot_json,'$.calls'),
+      (SELECT COUNT(*) FROM usage_calls c WHERE c.node_id=s.node_id AND c.session_id=s.session_id))) AS calls,
+    SUM(coalesce(json_extract(s.snapshot_json,'$.usage.totalTokens'),
+      (SELECT SUM(json_extract(c.value,'$.usage.totalTokens')) FROM json_each(s.snapshot_json,'$.calls') c),
+      (SELECT SUM(c.total_tokens) FROM usage_calls c WHERE c.node_id=s.node_id AND c.session_id=s.session_id),0)) AS tokens
+    FROM mesh_sessions s JOIN mesh_nodes n ON n.id=s.node_id
+    WHERE n.owner_id=? AND n.revoked_at IS NULL GROUP BY s.node_id`).bind(ownerId)
+    .all<{ nodeId: string; sessionCount: number; calls: number; tokens: number }>();
+  const byNode = new Map((summary.results || []).map(row => [row.nodeId, row]));
+  const totals = (summary.results || []).reduce((total, row) => ({
+    sessions: total.sessions + row.sessionCount,
+    calls: total.calls + row.calls,
+    tokens: total.tokens + row.tokens,
+  }), { sessions: 0, calls: 0, tokens: 0 });
+  return {
+    ...metadata,
+    nodes: metadata.nodes.map(node => ({ ...node, sessionCount: byNode.get(node.id)?.sessionCount || 0 })),
+    totals,
+  };
+}

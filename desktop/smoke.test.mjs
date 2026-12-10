@@ -87,7 +87,7 @@ test("native window, preferences, network errors, reopen and owned-server shutdo
     let offline = false;
     const requests = [];
     await page.route("**/api/capabilities", (route) => route.fulfill({ json: { apiVersion: 1, sources: ["local", "centralized"], defaultSource: "local" } }));
-    await page.route("**/api/usage?**", (route) => {
+    await page.route("**/api/quota?**", (route) => {
       requests.push(new URL(route.request().url()).searchParams.get("source"));
       if (offline) return route.fulfill({ status: 503, body: "offline" });
       return route.fulfill({ json: { generatedAt: new Date().toISOString(),
@@ -137,7 +137,7 @@ test("remote API works without a hosted mini page or a local collector, rejects 
     requests.push(request.url);
     response.setHeader("Content-Type", "application/json");
     if (request.url === "/dashboard/api/capabilities") response.end(JSON.stringify({ apiVersion: 1, sources: ["centralized"], defaultSource: "centralized" }));
-    else if (request.url === "/dashboard/api/usage?source=centralized") response.end(JSON.stringify({
+    else if (["/dashboard/api/usage?source=centralized", "/dashboard/api/quota?source=centralized"].includes(request.url)) response.end(JSON.stringify({
       theme: "blue", generatedAt: new Date().toISOString(), weeklyQuota: { remainingPercent: 64, resetsAt: new Date(Date.now() + 86400_000).toISOString() },
       fiveHourQuota: { remainingPercent: 82, resetsAt: new Date(Date.now() + 3600_000).toISOString() },
       sessions: [{ title: "Never sent to the renderer" }],

@@ -123,14 +123,15 @@ export async function readSessionSlices(
     SELECT json_group_array(DISTINCT c.timestamp_ms) FROM usage_calls c
     WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range}))))` : callsOnly
     ? `json_object('calls',json(${calls}))`
-    : `json_patch(s.snapshot_json,json_object('models',json(${models}),'calls',json(${calls}),'turns',json(${turns})))`;
+    : `json_patch(s.snapshot_json,json_object('models',json(${models}),'calls',json(${calls}),'turns',json(${options.includeTurns === false ? "'[]'" : turns})))`;
   let cursorNode = "",
     cursorSession = "";
   // Summary pages transfer compact aggregates, so use fewer D1 round trips.
   // Raw detail/export reads keep the smaller memory-bounded batches.
   const batchSize = options.callTimes ? 512 : options.aggregate ? 1024 : 128;
+  const projectionModelParameters = callsOnly || options.includeTurns === false ? 1 : 2;
   for (;;) {
-    const values = model ? (callsOnly ? [model] : [model, model]) : [];
+    const values = model ? Array(projectionModelParameters).fill(model) : [];
     values.push(owner, cursorNode, cursorSession);
     let where = "";
     if (id) {
@@ -166,7 +167,7 @@ export async function readSessionSlices(
       SELECT s.node_id,s.session_id,${projection} AS snapshot_json FROM page s
       ORDER BY s.node_id,s.session_id`,
       )
-      .bind(...(model ? [...values.slice(callsOnly ? 1 : 2), ...values.slice(0, callsOnly ? 1 : 2)] : values))
+      .bind(...(model ? [...values.slice(projectionModelParameters), ...values.slice(0, projectionModelParameters)] : values))
       .all();
     const rows = result.results || [];
     for (const row of rows) await consume(row);

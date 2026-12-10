@@ -65,6 +65,25 @@ test('conversations filter and sort globally before pagination; details are scop
   assert.equal(detail.sessions.length,1);assert.equal(detail.sessions[0].calls.length,1);assert.equal(detail.sessions[0].turns.length,1);
   assert.equal(build({view:'detail',id:'s79',node:'other'}).sessions.length,0);
 });
+
+test('conversation search includes visible project names and pricing obeys the same search and volume filters', () => {
+  for (const pricingCompact of [false, true]) {
+    for (const query of [
+      {search:'Project 1'},
+      {search:'Conversation 79'},
+      {usageThreshold:501060},
+      {search:'no matching session'},
+      {search:'Project 1',usageThreshold:501060},
+    ]) {
+      const conversations = build({view:'conversations',...query,pageSize:100});
+      const pricing = build({view:'pricing',pricingCompact,...query});
+      const expected = conversations.sessions.map(session => sessions.find(source=>source.id===session.id).calls[0]);
+      const count = pricingCompact ? pricing.pageData.pricingReport.api.totalCalls : pricing.sessions.reduce((n,session)=>n+session.calls.length,0);
+      assert.equal(count,expected.length);
+      if (query.search === 'Project 1' && !query.usageThreshold) assert.equal(count,20);
+    }
+  }
+});
 test('settings return no sessions; project details and pricing load explicitly',()=>{
   const settings=build({view:'settings'});assert.deepEqual(settings.sessions,[]);assert.deepEqual(settings.weeklyQuotaHistory,[]);
   const projects=build({view:'projects',project:'name:project 1'});

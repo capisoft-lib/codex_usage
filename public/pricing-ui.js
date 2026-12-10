@@ -469,7 +469,7 @@ export function pricingDiagnostics(calls, pricing) {
 }
 
 export function pricingDiagnosticsMarkup(t, calls, pricing) {
-  const groups = pricingDiagnostics(calls, pricing);
+  const groups = calls.pricingReport?.diagnostics || pricingDiagnostics(calls, pricing);
   if (!groups.length) return `<p class="dialog-copy">${escapeHtml(t("dated.noErrors"))}</p>`;
   return `<p class="dialog-copy">${escapeHtml(t("dated.diagnosticsNote"))}</p>${groups.map(group => `<article class="pricing-diagnostic"><strong>${escapeHtml(group.model)} · ${group.billing === "api" ? "API · USD" : "Codex · cr"} · ${group.calls} ${escapeHtml(t("dated.calls"))}</strong><p class="dialog-copy">${escapeHtml(t("dated.reason." + group.reason))}</p><small>${group.firstDate || "—"} → ${group.lastDate || "—"} · ${escapeHtml(t("dated.tier"))}: ${escapeHtml(group.serviceTier)}</small></article>`).join("")}`;
 }
@@ -501,14 +501,68 @@ export function pricingCatalogLabel(t) {
 }
 
 export function createPricingReport(calls, pricing, selection = {}) {
-  const api = apiCostOfCalls(calls, pricing);
-  const credits = codexCreditsOfCalls(calls);
-  const used = new Set([...Object.keys(api.ratesUsed), ...Object.keys(credits.ratesUsed)]);
+  const builder = createPricingReportAccumulator(pricing, selection);
+  builder.add(calls);
+  return builder.finish();
+}
+
+// Aggregate only priced counters and diagnostic groups across database batches.
+// SQL groups retain UTC days, context bands and cache-write evidence so the
+// result has the same accounting as a report over individual calls.
+export function createPricingReportAccumulator(pricing, selection = {}) {
+  const api = apiCostOfCalls([], pricing);
+  const credits = codexCreditsOfCalls([]);
+  const diagnostics = new Map();
+  const merge = (target, source, count, summed) => {
+    for (const [key, value] of Object.entries(source)) {
+      if (typeof value === "number" && !["catalogVersion", "officialCoverage"].includes(key)) {
+        target[key] += value * (summed && !key.endsWith("Calls") ? 1 : count);
+      }
+    }
+    for (const name of ["ratesUsed", "unratedReasons"]) {
+      for (const [key, value] of Object.entries(source[name])) target[name][key] = (target[name][key] || 0) + value * count;
+    }
+    for (const [key, value] of Object.entries(source.usageByRate)) {
+      const bucket = target.usageByRate[key] ||= { ...value, ...Object.fromEntries(Object.entries(value).filter(([, n]) => typeof n === "number").map(([key]) => [key, 0])) };
+      for (const [field, n] of Object.entries(value)) {
+        if (typeof n === "number") bucket[field] += n * (summed && field !== "calls" ? 1 : count);
+      }
+    }
+    target.complete = target.unratedCalls === 0;
+    if ("officialCoverage" in target) target.officialCoverage = target.totalCalls ? (target.ratedCalls - target.estimatedCalls) / target.totalCalls : 1;
+  };
   return {
-    schemaVersion: 1, generatedAt: new Date().toISOString(), catalogVersion: PRICING_CATALOG_VERSION,
-    verifiedAt: PRICING_VERIFIED_AT, selection, pricing: structuredClone(pricing), api, credits,
-    diagnostics: pricingDiagnostics(calls, pricing),
-    rates: PRICING_CATALOG.filter((rate) => used.has(rate.id)),
-    limitations: ["API-equivalent estimate, not a bill", "Includes observed cache writes; excludes unobserved tools, cache writes and regional fees", "Day boundaries use 00:00 UTC; change-day calls are estimated", "Unrated calls are excluded from sums", "Codex credits always use historical rates"],
+    add(calls) {
+      for (const call of calls) {
+        const count = call._count ?? 1;
+        const value = call._totals ? { ...call, usage: call._totals, _contextInputTokens: call.usage.inputTokens } : call;
+        for (const [billing, target, result] of [["api", api, apiCostOfCalls([value], pricing)], ["credits", credits, codexCreditsOfCalls([value])]]) {
+          merge(target, result, count, Boolean(call._totals));
+          for (const reason of Object.keys(result.unratedReasons)) {
+            const model = String(call.model || "unknown");
+            const serviceTier = String(call.serviceTier || "default");
+            const key = JSON.stringify([billing, model, serviceTier, reason]);
+            const group = diagnostics.get(key) || { billing, model, serviceTier, reason, calls: 0, firstDate: null, lastDate: null };
+            group.calls += count;
+            if (typeof call.timestamp === "string" && Number.isFinite(Date.parse(call.timestamp))) {
+              const day = new Date(call.timestamp).toISOString().slice(0, 10);
+              group.firstDate = group.firstDate === null || day < group.firstDate ? day : group.firstDate;
+              group.lastDate = group.lastDate === null || day > group.lastDate ? day : group.lastDate;
+            }
+            diagnostics.set(key, group);
+          }
+        }
+      }
+    },
+    finish() {
+      const used = new Set([...Object.keys(api.ratesUsed), ...Object.keys(credits.ratesUsed)]);
+      return {
+        schemaVersion: 1, generatedAt: new Date().toISOString(), catalogVersion: PRICING_CATALOG_VERSION,
+        verifiedAt: PRICING_VERIFIED_AT, selection, pricing: structuredClone(pricing), api, credits,
+        diagnostics: [...diagnostics.values()].sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model)),
+        rates: PRICING_CATALOG.filter((rate) => used.has(rate.id)),
+        limitations: ["API-equivalent estimate, not a bill", "Includes observed cache writes; excludes unobserved tools, cache writes and regional fees", "Day boundaries use 00:00 UTC; change-day calls are estimated", "Unrated calls are excluded from sums", "Codex credits always use historical rates"],
+      };
+    },
   };
 }

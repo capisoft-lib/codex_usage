@@ -1,7 +1,59 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import vm from "node:vm";
 import { DASHBOARD_ASSETS } from "../scripts/dashboard-assets.mjs";
+
+async function workerHarness(baseUrl = "https://example.test/dashboard/") {
+  const handlers = {}, stored = new Map(), deleted = [];
+  let fetchImpl = async () => new Response("network");
+  const bucket = (name) => {
+    if (!stored.has(name)) stored.set(name, new Map());
+    const values = stored.get(name);
+    return {
+      addAll: async (urls) => {
+        for (const url of urls) values.set(url, new Response(new URL(url).pathname));
+      },
+      put: async (url, response) => values.set(url, response),
+      match: async (url) => values.get(url)?.clone(),
+    };
+  };
+  const source = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
+  vm.runInNewContext(source, {
+    URL, Response,
+    self: {
+      location: new URL("sw.js", baseUrl),
+      addEventListener: (name, handler) => { handlers[name] = handler; },
+      skipWaiting() {}, clients: { claim() {} },
+    },
+    caches: {
+      open: async (name) => bucket(name), keys: async () => [...stored.keys()],
+      delete: async (name) => { deleted.push(name); return stored.delete(name); },
+    },
+    fetch: (...args) => fetchImpl(...args),
+  });
+  return {
+    stored, deleted,
+    setFetch(value) { fetchImpl = value; },
+    async lifecycle(name) {
+      let work;
+      handlers[name]({ waitUntil: (promise) => { work = promise; } });
+      await work;
+    },
+    async request(path, mode = "navigate") {
+      let response;
+      const work = [];
+      handlers.fetch({
+        request: { url: new URL(path, baseUrl).href, mode, method: "GET" },
+        waitUntil: (promise) => work.push(promise),
+        respondWith: (promise) => { response = promise; },
+      });
+      const result = await response;
+      await Promise.all(work);
+      return result;
+    },
+  };
+}
 
 function pngDimensions(buffer) {
   assert.deepEqual([...buffer.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
@@ -42,6 +94,42 @@ test("scopes offline caching to the static dashboard shell", async () => {
   assert.doesNotMatch(worker.match(/const SHELL_ASSETS = \[([\s\S]*?)\]/)?.[1] ?? "", /api\/usage|api\/capabilities/);
   for (const asset of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
     assert.ok(DASHBOARD_ASSETS.includes(asset), `${asset} must be part of the deterministic bundle`);
+  }
+});
+
+test("offline installation caches every dashboard module and keeps unrelated caches", async () => {
+  const worker = await workerHarness();
+  worker.stored.set("codex-usage-shell-v17-credit-balance", new Map());
+  worker.stored.set("other-feature-cache", new Map());
+  await worker.lifecycle("install");
+  await worker.lifecycle("activate");
+  assert.deepEqual(worker.deleted, ["codex-usage-shell-v17-credit-balance"]);
+  assert.ok(worker.stored.has("other-feature-cache"));
+  const current = [...worker.stored.values()].find((values) => values.has("https://example.test/dashboard/index.html"));
+  for (const asset of DASHBOARD_ASSETS.filter((name) => name !== "sw.js")) {
+    assert.ok(current.has(`https://example.test/dashboard/${asset}`), `${asset} is available without the HTTP cache`);
+  }
+  for (const asset of DASHBOARD_ASSETS.filter((name) => name.endsWith(".js") && name !== "sw.js")) {
+    const source = await readFile(new URL(`../public/${asset}`, import.meta.url), "utf8");
+    for (const [, dependency] of source.matchAll(/from\s+["']\.\/([^"']+)["']/g)) {
+      assert.ok(current.has(`https://example.test/dashboard/${dependency}`), `${asset} can load ${dependency} offline`);
+    }
+  }
+});
+
+test("offline navigation keeps main and mini documents separate in each installation path", async () => {
+  for (const baseUrl of ["https://example.test/", "https://example.test/dashboard/", "https://example.test/tools/codex/"]) {
+    const worker = await workerHarness(baseUrl);
+    await worker.lifecycle("install");
+    worker.setFetch(async () => new Response("mini-live"));
+    assert.equal(await (await worker.request("mini?weekly=1")).text(), "mini-live");
+    worker.setFetch(async () => { throw new Error("offline"); });
+    assert.equal(await (await worker.request("./")).text(), new URL("index.html", baseUrl).pathname);
+    assert.equal(await (await worker.request("index")).text(), new URL("index.html", baseUrl).pathname);
+    assert.equal(await (await worker.request("mini")).text(), "mini-live");
+    assert.equal(await (await worker.request("quota-plans.js", "cors")).text(), new URL("quota-plans.js", baseUrl).pathname);
+    assert.equal(await worker.request("../admin"), undefined);
+    assert.equal(await worker.request("/api/quota?source=centralized", "cors"), undefined);
   }
 });
 

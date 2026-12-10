@@ -14,6 +14,18 @@ test("restores a valid custom range and falls back safely for corrupt storage", 
   assert.deepEqual(normalizeCustomRange({ start: "broken", end: "broken" }, now), { start: "2026-08-13T00:00", end: null });
 });
 
+test("restores reversed saved ranges as an inclusive instant and preserves equal bounds", () => {
+  const start = "2026-12-10T12:00";
+  for (const end of ["2026-12-10T11:00", start]) {
+    const restored = normalizeCustomRange({ start, end });
+    assert.deepEqual(restored, { start, end: start });
+    const range = resolveDateRange("custom", restored);
+    assert.equal(timestampInRange(new Date(start).toISOString(), range), true);
+    assert.equal(timestampInRange(new Date(Date.parse(start) + 1).toISOString(), range), false);
+    assert.equal(timestampInRange(new Date(Date.parse(start) - 1).toISOString(), range), false);
+  }
+});
+
 test("a null custom end means now mode and adds no upper filter bound", () => {
   const range = resolveDateRange("custom", { start: "2026-08-01T00:00", end: null }, new Date(2026, 7, 13, 14, 5));
   assert.equal(range.end, null);
