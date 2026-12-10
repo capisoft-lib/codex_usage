@@ -53,6 +53,7 @@
     "wrangler": "4.123.0"
   },
   "overrides": {
+    "ws": "8.23.0",
     "braces": "$braces",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
@@ -62,7 +63,10 @@
     "@vercel/og": "1.0.3",
     "fflate": "0.7.5",
     "picomatch": "$picomatch",
-    "minimatch": "$minimatch"
+    "minimatch": "$minimatch",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.12"
+    }
   },
   "type": "module"
 }
