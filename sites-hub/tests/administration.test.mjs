@@ -114,8 +114,8 @@ test("enrollment status is owner-scoped and clears used, expired and absent code
 test("machine actions show connection errors and re-enable their controls", async () => {
   const dashboard = await source("../app/mesh-dashboard.tsx");
   for (const [name, pattern, setter] of [
-    ["createEnrollment", /  async function createEnrollment\(\) \{[\s\S]*?\n  \}/, "setCreating"],
-    ["revoke", /  async function revoke\(node: Node\) \{[\s\S]*?\n  \}/, "setRevoking"],
+    ["createEnrollment", / {2}async function createEnrollment\(\) \{[\s\S]*?\n {2}\}/, "setCreating"],
+    ["revoke", / {2}async function revoke\(node: Node\) \{[\s\S]*?\n {2}\}/, "setRevoking"],
   ]) {
     const errors = [], pending = [];
     const context = {
@@ -134,8 +134,8 @@ test("machine actions show connection errors and re-enable their controls", asyn
 
 test("association command disappears locally at expiry and when its status becomes inactive", async () => {
   const dashboard = await source("../app/mesh-dashboard.tsx");
-  const effect = dashboard.match(/  useEffect\(\(\) => \{\r?\n    if \(!enrollment\)[\s\S]*?\n  \}, \[enrollment, load\]\);/)[0];
-  const callback = stripTypeScriptTypes(effect.replace("  useEffect(", "").replace(/, \[enrollment, load\]\);$/, ""));
+  const effect = dashboard.match(/ {2}useEffect\(\(\) => \{\r?\n {4}if \(!enrollment\)[\s\S]*?\n {2}\}, \[enrollment, reload\]\);/)[0];
+  const callback = stripTypeScriptTypes(effect.replace("  useEffect(", "").replace(/, \[enrollment, reload\]\);$/, ""));
   const expired = [], timeouts = [], intervals = [], loads = [];
   let finishLoad;
   const context = {
@@ -146,7 +146,7 @@ test("association command disappears locally at expiry and when its status becom
     document: { hidden: false, addEventListener() {}, removeEventListener() {} },
     AbortController, AbortSignal, Date, JSON,
     enrollmentActive: async () => false,
-    load: async () => { loads.push(true); await new Promise(resolve => { finishLoad = resolve; }); },
+    reload: async () => { loads.push(true); await new Promise(resolve => { finishLoad = resolve; }); },
   };
   const cleanup = vm.runInNewContext(`(${callback})()`, context);
   await new Promise(resolve => setImmediate(resolve));
@@ -162,7 +162,7 @@ test("association command disappears locally at expiry and when its status becom
 
 test("copying an association command checks server consumption before writing the clipboard", async () => {
   const dashboard = await source("../app/mesh-dashboard.tsx");
-  const action = stripTypeScriptTypes(dashboard.match(/  async function copyAssociationCommand\(\) \{[\s\S]*?\n  \}/)[0]);
+  const action = stripTypeScriptTypes(dashboard.match(/ {2}async function copyAssociationCommand\(\) \{[\s\S]*?\n {2}\}/)[0]);
   const errors = [], cleared = [], writes = [];
   let active = false;
   const context = {

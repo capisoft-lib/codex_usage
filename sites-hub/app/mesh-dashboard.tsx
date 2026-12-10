@@ -36,7 +36,6 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
   const [revoking, setRevoking] = useState<string | null>(null);
   const mountedController = useRef<AbortController | null>(null);
   const load = useCallback(async (signal = mountedController.current?.signal) => {
-    setLoading(true);
     try {
       const response = await fetchUsage("/api/mesh/summary", { cache: "no-store", signal });
       if (!response.ok) throw new Error("Les données Mesh ne sont pas disponibles. Réessayez.");
@@ -48,6 +47,10 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
       if (!signal?.aborted) setLoading(false);
     }
   }, []);
+  const reload = useCallback(async () => {
+    setLoading(true);
+    await load();
+  }, [load]);
   useEffect(() => {
     const controller = new AbortController();
     mountedController.current = controller;
@@ -68,7 +71,7 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
       try {
         if (!(await enrollmentActive(code, controller.signal)) && !controller.signal.aborted) {
           clear();
-          await load();
+          await reload();
         }
       } catch { /* The expiry timer still clears the command while offline. */ }
       finally { checking = false; }
@@ -78,7 +81,7 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
     const onVisible = () => { if (!document.hidden) void check(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { controller.abort(); clearTimeout(expiry); clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
-  }, [enrollment, load]);
+  }, [enrollment, reload]);
   const active = useMemo(() => usage?.nodes.filter((node) => !node.revokedAt) || [], [usage]);
   const weeklyQuota = usage?.weeklyQuota;
   const remaining = shortQuotaDisplay(weeklyQuota).remainingPercent;
@@ -124,7 +127,7 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
     try {
       const response = await fetch(`/api/mesh/nodes/${encodeURIComponent(node.id)}`, { method: "DELETE", signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error("Révocation impossible.");
-      await load();
+      await reload();
     } catch { setError("Révocation impossible. Vérifiez la connexion puis réessayez."); }
     finally { setRevoking(null); }
   }
@@ -135,7 +138,7 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
         <div><p className="eyebrow">CODEX USAGE MESH</p><h1>Activité agrégée, machine par machine</h1><p className="subtitle">Métadonnées minimisées, transport signé, quota jamais additionné.</p></div>
         <div className="account"><span className="secure-pill"><i />{displayName}</span><a href="/dashboard/index.html?hosted=1">Retour au dashboard</a><a href={signOutPath}>Déconnexion</a></div>
       </header>
-      {error && <p className="error" role="alert">{error} {!usage && <button type="button" onClick={() => { void load(); }} disabled={loading}>Réessayer</button>}</p>}
+      {error && <p className="error" role="alert">{error} {!usage && <button type="button" onClick={() => { void reload(); }} disabled={loading}>Réessayer</button>}</p>}
       <section className="metrics" aria-label="Aperçu global">
         <article><span>Machines actives</span><strong>{usage ? active.length : "—"}</strong><small>{usage ? `${usage.nodes.filter((node) => node.revokedAt).length} révoquée(s)` : loading ? "Chargement…" : "Indisponible"}</small></article>
         <article><span>Sessions observées</span><strong>{usage ? usage.totals.sessions.toLocaleString("fr-FR") : "—"}</strong><small>Filtrables par machine dans le dashboard</small></article>
