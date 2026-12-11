@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.11 — 2026-12-11
+
+- Estimate API costs and Codex credits for GPT-6.3 Astra calls from December 11, including Fast mode, observed cache writes, API Batch and long-context pricing.
+- Show the dated rates in pricing history and include them in exports. Unsupported Flex and Ultrafast calls stay unrated.
+
 ## 1.7.10 — 2026-12-10
 
 ### Dashboard and quota
