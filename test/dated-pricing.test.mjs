@@ -76,6 +76,39 @@ test("Astra long context starts strictly above 272000 and stacks with API Fast",
   near(apiCostOfCalls(calls).cost, 9.9);
 });
 
+test("Astra 6.3 rates apply from launch without inheriting Astra 6.2 Ultrafast", () => {
+  const model = "gpt-6.3-astra";
+  const beforeLaunch = [call(model, "2026-12-10T23:59:59Z")];
+  assert.equal(apiCostOfCalls(beforeLaunch).unratedReasons["uncovered-date"], 1);
+  assert.equal(codexCreditsOfCalls(beforeLaunch).unratedReasons["uncovered-date"], 1);
+
+  const launch = [call(model, "2026-12-11T00:00:00Z")];
+  assert.equal(apiCostOfCalls(launch).cost, 40);
+  assert.equal(apiCostOfCalls(launch).boundaryCalls, 1);
+  assert.equal(codexCreditsOfCalls(launch).credits, 1000);
+  assert.equal(codexCreditsOfCalls(launch).boundaryCalls, 1);
+  assert.equal(apiPriceFor(mergeApiPricing(), model).exact, true);
+
+  for (const tier of ["ultrafast", "flex"]) {
+    const calls = [call(model, "2026-12-12", undefined, tier)];
+    assert.equal(apiCostOfCalls(calls).unratedReasons["unsupported-tier"], 1);
+    assert.equal(codexCreditsOfCalls(calls).unratedReasons["unsupported-tier"], 1);
+  }
+});
+
+test("Astra 6.3 API Fast and Batch scale long context and cache writes separately from credits", () => {
+  const model = "gpt-6.3-astra";
+  const date = "2026-12-12";
+  const usage = { inputTokens: 300_000, cachedInputTokens: 100_000, cacheWriteInputTokens: 50_000, outputTokens: 20_000 };
+  near(apiCostOfCalls([call(model, date, { ...usage, inputTokens: 272_000 })]).cost, 2.316);
+  near(apiCostOfCalls([call(model, date, usage)]).cost, 4.68);
+  near(apiCostOfCalls([call(model, date, usage, "batch")]).cost, 2.34);
+  const fast = [call(model, date, usage, "priority")];
+  near(apiCostOfCalls(fast).cost, 9.36);
+  near(codexCreditsOfCalls(fast).credits, 122);
+  near(codexCreditsOfCalls(fast, { billing: "subscription" }).credits, 122);
+});
+
 test("GPT-6 Sol and Luna use separate dated API and Codex rates", () => {
   const usage = { inputTokens: 1_000_000, cachedInputTokens: 400_000, cacheWriteInputTokens: 100_000, outputTokens: 200_000 };
   const cases = [
@@ -126,8 +159,9 @@ test("Codex credit changes are dated and do not follow the selected API simulati
 
 test("a promotion minimum end date does not restore older prices", () => {
   assert.equal(apiCostOfCalls([call("gpt-5.6-sol", "2026-11-22")]).cost, 20);
-  assert.equal(catalogStatus("2026-11-29").reviewDue, false);
-  assert.equal(catalogStatus("2026-11-30").reviewDue, true);
+  const { reviewAfter } = catalogStatus();
+  assert.equal(catalogStatus(new Date(Date.parse(reviewAfter) - 1)).reviewDue, false);
+  assert.equal(catalogStatus(reviewAfter).reviewDue, true);
 });
 
 test("current and custom simulations cannot overwrite historical rates", () => {

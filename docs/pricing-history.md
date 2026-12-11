@@ -1,8 +1,8 @@
 # Dated OpenAI pricing
 
-Research window: **2025-08-07 to 2026-11-17**, covering more than twelve months.
-Catalog: `public/pricing-catalog.js`, version `2026-11-17.1`.
-Last source review: 2026-11-17 (Europe/Paris). Next routine review: 2026-11-30.
+Research window: **2025-08-07 to 2026-12-11**, covering more than twelve months.
+Catalog: `public/pricing-catalog.js`, version `2026-12-11.1`.
+Last source review: 2026-12-11 (Europe/Paris), focused on GPT-6.3 Astra. Next routine review: 2027-01-01.
 
 ## What the dashboard measures
 
@@ -74,6 +74,14 @@ Both models launched on November 17 in the API and Codex. Standard rates per mil
 Above 272,000 API input tokens, the full request uses 2x input/cache and 1.5x output. The calculator prices observed cache writes at the 30-minute rate ($10 for Astra and $2.50 for Sol per million written tokens). Fast is 2x for API, credits and included quota. API Batch is 0.5x. Flex has no published GPT-6.2 rate in this review. [API rate card](https://developers.openai.com/api/docs/pricing), [Astra model card](https://developers.openai.com/api/docs/models/gpt-6.2-astra), [Sol model card](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
 
 Ultrafast is 3x for API and purchased credits through February 28, 2027 Pacific time. The 6x list rate takes effect at 08:00 UTC on March 1. Included quota uses 6x throughout. [API rate card](https://developers.openai.com/api/docs/pricing), [Codex speed multipliers](https://learn.chatgpt.com/docs/pricing#speed-multipliers).
+
+### December 11 review: GPT-6.3 Astra
+
+GPT-6.3 Astra launched on December 11 as `gpt-6.3-astra`. API Standard pricing per million input, cached input and output tokens is $8 / $0.40 / $40. Above 272,000 input tokens, the entire request uses $16 / $0.80 / $60. Fast doubles the applicable API rate, and Batch halves it. The catalog leaves Ultrafast and Flex unrated for this model. [Launch changelog](https://developers.openai.com/api/docs/changelog), [model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [API prices](https://developers.openai.com/api/docs/pricing).
+
+API cache writes cost $10 per million tokens for 30 minutes or $20 for 12 hours at short-context Standard rates. The collector has no retention duration, so the estimate uses the 30-minute rate. The API also publishes discounts for eligible background completion windows, which the collector does not track. [API prices](https://developers.openai.com/api/docs/pricing).
+
+Codex Standard uses 200 / 10 / 1,000 credits per million tokens with no separate cache-write charge. The published Fast multiplier is 2x for purchased credits and included usage. Business has a temporary Standard-rate Fast offer through December 31, 2026, which is not modeled by the generic credit estimate. OpenAI reports higher included usage on Plus, Pro and Business with Astra 6.3. The dashboard continues to derive quota capacity from observations. [Codex pricing](https://learn.chatgpt.com/docs/pricing), [launch announcement](https://openai.com/index/introducing-gpt-6-3-astra/).
 
 ## Evidence, precision and missing history
 
