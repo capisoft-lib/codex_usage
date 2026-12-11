@@ -1,9 +1,9 @@
 // Public, offline rate history. Evidence and maintenance: docs/pricing-history.md.
 // Day-only announcements use 00:00 UTC; their boundary day remains estimated.
-export const PRICING_CATALOG_VERSION = "2026-11-17.1";
-export const PRICING_VERIFIED_AT = "2026-11-17";
+export const PRICING_CATALOG_VERSION = "2026-12-11.1";
+export const PRICING_VERIFIED_AT = "2026-12-11";
 export const PRICING_RESEARCHED_FROM = "2025-08-07";
-export const PRICING_REVIEW_AFTER = "2026-11-30";
+export const PRICING_REVIEW_AFTER = "2027-01-01";
 export const PRICING_SOURCES = Object.freeze({
   api: "https://developers.openai.com/api/docs/pricing",
   credits: "https://learn.chatgpt.com/docs/pricing",
@@ -25,6 +25,7 @@ export const PRICING_SOURCES = Object.freeze({
   gpt61Terra: "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
   gpt62Astra: "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
   gpt62Sol: "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+  gpt63Astra: "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
   ultrafast: "https://developers.openai.com/api/docs/guides/ultrafast-mode",
 });
 
@@ -165,7 +166,7 @@ for (const [model, modelSource, apiRates, creditRates] of [
     [gpt62UltrafastListRateFrom, 6, "instant"],
   ]) {
     const speed = {
-      datePrecision, verifiedAt: PRICING_VERIFIED_AT,
+      datePrecision, verifiedAt: gpt62Launch,
       fastMultiplier: 2, fastFrom: gpt62Launch,
       ultrafastMultiplier, ultrafastFrom: gpt62Launch,
     };
@@ -180,6 +181,19 @@ for (const [model, modelSource, apiRates, creditRates] of [
     });
   }
 }
+
+const gpt63Launch = "2026-12-11";
+api("gpt-6.3-astra", gpt63Launch, [8, 0.4, 40], {
+  ...long, verifiedAt: gpt63Launch,
+  fastMultiplier: 2, fastFrom: gpt63Launch, fastLongContextFrom: gpt63Launch,
+  cacheWriteMultiplier: 1.25, batchMultiplier: 0.5, discountedFrom: gpt63Launch,
+  sources: ["gpt63Astra", "api", "changelog"],
+});
+credits("gpt-6.3-astra", gpt63Launch, [200, 10, 1000], {
+  verifiedAt: gpt63Launch,
+  fastMultiplier: 2, subscriptionFastMultiplier: 2, fastFrom: gpt63Launch,
+  sources: ["credits", "speed"],
+});
 
 for (const entry of entries) {
   const next = entries.filter((candidate) => candidate.billing === entry.billing && candidate.model === entry.model && candidate.effectiveFrom > entry.effectiveFrom).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0];

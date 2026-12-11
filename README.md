@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard hosted with OpenAI Sites or on your own server.
 
-[**Stable release 1.7.10**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.7.10) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.7.11**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.7.11) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ![Local Usage dashboard showing API-equivalent cost, Codex credits, activity and a project breakdown](docs/screenshots/overview.png)
 
@@ -201,12 +201,12 @@ Desktop validation: after `npm run build:ui`, run `npm test --prefix desktop` in
 
 The dashboard image runs as a non-root user with all Linux capabilities removed. Only the three required Codex sources are mounted read-only; the `.codex` root and `auth.json` are never mounted. A named volume preserves the derived snapshot and, when enabled, the reporting agent's device identity.
 
-### Build the 1.7.10 dashboard from source
+### Build the 1.7.11 dashboard from source
 
-From a checkout of the GitHub tag `v1.7.10`, build the dashboard for your machine:
+From a checkout of the GitHub tag `v1.7.11`, build the dashboard for your machine:
 
 ```sh
-docker build --target dashboard -t capitaine/codex-usage-dashboard:1.7.10 .
+docker build --target dashboard -t capitaine/codex-usage-dashboard:1.7.11 .
 ```
 
 ### Published dashboard image
@@ -539,11 +539,12 @@ The dashboard derives two separate estimates from locally observed model calls. 
 - **Codex credits** use the published ChatGPT Codex rate card. Each call inherits its recorded service tier, and known Fast/Priority calls receive the documented credit multiplier.
 - **API-equivalent cost** estimates what the same calls would have cost through the API. Standard prices, published API Fast rates, and long-context adjustments are applied independently from ChatGPT credit multipliers.
 - Both estimates select the rate applicable at each call's original timestamp from a shared, versioned catalog. Later price cuts do not reduce earlier consumption; late imports retain their historical rate.
+- GPT-6.3 Astra pricing starts on December 11, 2026. Per million input, cached input and output tokens, the Standard rates are $8 / $0.40 / $40 for the API and 200 / 10 / 1,000 for Codex credits. The API estimate includes Fast, Batch, long context and observed 30-minute cache writes.
 - GPT-6 Astra, Sol, Luna and GPT-6.1 Sol and Terra are supported with distinct model IDs, dated rates and API long-context rules. Fast uses 2x purchased credits and 2.5x included-subscription weighting. Astra and Sol 6.1 Ultrafast use 6x API/credits and 8x quota weighting, with independent dated availability. Historical speed factors before September 30 are explicitly reconstructed. Supported Batch/Flex API cards use a 50% discount from the October 9 observation; unsupported tiers remain unrated.
 - Unknown models, dates outside documented coverage and unsupported tiers remain visibly unrated and are excluded from totals. A reference API price is available only in explicitly selected custom simulation.
 - The pricing dialog includes historical/current/custom modes, sourced rate history, catalog verification status and an export of the applied calculation. Legacy custom browser prices are preserved for custom simulation.
 
-See [Dated pricing research and maintenance](docs/pricing-history.md) for the August 2025–October 2026 research ledger, evidence gaps, UTC day-boundary convention and update procedure. Historical Codex credit coverage begins at the documented observation on August 11, 2026; older credit rates are not invented.
+See [Dated pricing research and maintenance](docs/pricing-history.md) for the August 2025–December 2026 research ledger, evidence gaps, UTC day-boundary convention and update procedure. Historical Codex credit coverage begins at the documented observation on August 11, 2026.
 
 Weekly quota history is reconstructed only from observed 10,080-minute rate-limit windows. Reset timestamps within five minutes are grouped. If a free or early reset starts a new quota before the previous nominal reset, the new start becomes the previous period's effective end.
 
