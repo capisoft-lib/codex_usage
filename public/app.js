@@ -2004,6 +2004,11 @@ async function prepareAnnualRecap({ year, source }, signal) {
   signal.throwIfAborted();
   const query = JSON.stringify(annualRecapQuery(year));
   const key = `${source}:${query}`;
+  // Replaying while the Statistics page is still loading can reuse its request.
+  if (dataRequestKey === key && dataRequest) {
+    await dataRequest;
+    signal.throwIfAborted();
+  }
   const cached = pageCache.get(key);
   if (cached?.data?.pageData?.recap && !cached.data.stale) return cached.data.pageData.recap;
   const response = await fetchDashboardUsage(`/api/page?${new URLSearchParams({ source, query })}`, { signal });
