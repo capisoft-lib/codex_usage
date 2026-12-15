@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.12 — 2026-12-15
+
+- Open **Statistics** for a private annual recap with five cards covering activity, projects, models, the busiest month, and the year in review. Expand each card for more detail and replay the introduction from the Statistics page.
+- Share the displayed card as a PNG through the system share menu on desktop and mobile. The Recap tab exports its dedicated summary image. Copy and download are available when system sharing fails.
+- Prepare daily totals for the hosted recap and reuse earlier aggregates so opening Statistics does less work.
+- Keep the dashboard footer clear of the mobile navigation and device safe area.
+
 ## 1.7.11 — 2026-12-11
 
 - Estimate API costs and Codex credits for GPT-6.3 Astra calls from December 11, including Fast mode, observed cache writes, API Batch and long-context pricing.

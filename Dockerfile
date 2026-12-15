@@ -22,7 +22,7 @@ LABEL org.opencontainers.image.source="https://github.com/capisoft-lib/codex_usa
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.title="Local Usage Dashboard for Codex" \
       org.opencontainers.image.description="Independent local dashboard for Codex usage, token activity, and cost estimates" \
-      org.opencontainers.image.version="1.7.11"
+      org.opencontainers.image.version="1.7.12"
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -42,6 +42,7 @@ COPY --chown=node:node sites-hub/drizzle ./sites-hub/drizzle
 # Both entrypoints import shared modules from the source layout. Keep the full
 # module set so headless agents do not lose transitive imports as features grow.
 COPY --from=ui-build --chown=node:node /build/dist/dashboard/*.js ./public/
+COPY --from=ui-build --chown=node:node /build/dist/dashboard/*-LICENSE.txt ./public/
 
 RUN mkdir -p /app-cache /codex-data/sessions /codex-data/archived_sessions \
     && touch /codex-data/session_index.jsonl \
