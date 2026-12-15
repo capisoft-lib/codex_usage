@@ -97,6 +97,27 @@ export const annualRecapViews = sqliteTable("dashboard_annual_recap_views", {
   year: integer("year").notNull(),
 }, table => [primaryKey({ columns: [table.ownerId, table.year] })]);
 
+export const recapDays = sqliteTable("usage_recap_days", {
+  nodeId: text("node_id").notNull().references(() => nodes.id, { onDelete: "cascade" }),
+  dayMs: integer("day_ms").notNull(),
+  dirty: integer("dirty").notNull().default(0),
+}, table => [primaryKey({ columns: [table.nodeId, table.dayMs] })]);
+
+export const recapRollups = sqliteTable("usage_recap_rollups", {
+  nodeId: text("node_id").notNull(),
+  dayMs: integer("day_ms").notNull(),
+  sessionId: text("session_id").notNull(),
+  model: text("model").notNull(),
+  calls: integer("calls").notNull(),
+  inputTokens: real("input_tokens").notNull(),
+  cachedInputTokens: real("cached_input_tokens").notNull(),
+  outputTokens: real("output_tokens").notNull(),
+  totalTokens: real("total_tokens").notNull(),
+}, table => [
+  primaryKey({ columns: [table.nodeId, table.dayMs, table.sessionId, table.model] }),
+  foreignKey({ columns: [table.nodeId, table.dayMs], foreignColumns: [recapDays.nodeId, recapDays.dayMs] }).onDelete("cascade"),
+]);
+
 export const rollupDays = sqliteTable('usage_rollup_days', {
   nodeId: text('node_id').notNull(), sessionId: text('session_id').notNull(), dayMs: real('day_ms').notNull(),
   dirty: integer('dirty').notNull().default(1), signature: text('signature').notNull().default(''),
