@@ -109,15 +109,15 @@ const introMessages = {
 };
 const shareTerms = ["recap.shareNative", "recap.shareCopy", "recap.shareCopied", "recap.shareError"];
 const shareMessages = {
-  fr: ["Partager via une application…", "Copier l’image", "Image copiée.", "Impossible de terminer cette action."],
-  en: ["Share via an app…", "Copy image", "Image copied.", "Could not complete this action."],
-  de: ["Über eine App teilen…", "Bild kopieren", "Bild kopiert.", "Die Aktion konnte nicht abgeschlossen werden."],
-  es: ["Compartir mediante una aplicación…", "Copiar imagen", "Imagen copiada.", "No se pudo completar esta acción."],
-  it: ["Condividi tramite un’app…", "Copia immagine", "Immagine copiata.", "Impossibile completare questa azione."],
-  pt: ["Partilhar através de uma aplicação…", "Copiar imagem", "Imagem copiada.", "Não foi possível concluir esta ação."],
-  ja: ["アプリで共有…", "画像をコピー", "画像をコピーしました。", "この操作を完了できませんでした。"],
-  ru: ["Поделиться через приложение…", "Копировать изображение", "Изображение скопировано.", "Не удалось выполнить действие."],
-  zh: ["通过应用分享…", "复制图片", "已复制图片。", "无法完成此操作。"],
+  fr: ["Partager le PNG via une application…", "Copier l’image", "Image copiée.", "Impossible de terminer cette action."],
+  en: ["Share the PNG via an app…", "Copy image", "Image copied.", "Could not complete this action."],
+  de: ["PNG über eine App teilen…", "Bild kopieren", "Bild kopiert.", "Die Aktion konnte nicht abgeschlossen werden."],
+  es: ["Compartir el PNG mediante una aplicación…", "Copiar imagen", "Imagen copiada.", "No se pudo completar esta acción."],
+  it: ["Condividi il PNG tramite un’app…", "Copia immagine", "Immagine copiata.", "Impossibile completare questa azione."],
+  pt: ["Partilhar o PNG através de uma aplicação…", "Copiar imagem", "Imagem copiada.", "Não foi possível concluir esta ação."],
+  ja: ["PNG をアプリで共有…", "画像をコピー", "画像をコピーしました。", "この操作を完了できませんでした。"],
+  ru: ["Поделиться PNG через приложение…", "Копировать изображение", "Изображение скопировано.", "Не удалось выполнить действие."],
+  zh: ["通过应用分享 PNG…", "复制图片", "已复制图片。", "无法完成此操作。"],
 };
 const socialShareTerms = ["recap.sharePaste", "recap.shareAttach", "recap.shareOpenNetwork"];
 const socialShareMessages = {
@@ -258,7 +258,8 @@ function createShareDialog(dialog, t) {
         }
         return;
       }
-      if (action === "native") await navigator.share({ files: [session.image], title: session.title });
+      // Some apps pick text and discard the image when the payload mixes types.
+      if (action === "native") await navigator.share(session.shareData);
       if (action === "copy") await copyShareImage(session.image);
       if (action === "download") downloadShareImage(session.image);
       if (current !== session || !dialog.open) return;
@@ -276,8 +277,9 @@ function createShareDialog(dialog, t) {
     let image;
     try { image = createShareImage(card, chapter); } catch { /* Leave a clear error in the share dialog. */ }
     const canCopy = Boolean(image && typeof ClipboardItem === "function" && navigator.clipboard?.write);
-    current = { image, title: card.title, canCopy };
-    native.hidden = !(image && navigator.share && navigator.canShare?.({ files: [image] }));
+    const shareData = image ? { files: [image] } : null;
+    current = { image, shareData, canCopy };
+    native.hidden = !(shareData && navigator.share && navigator.canShare?.(shareData));
     copy.disabled = !canCopy;
     download.disabled = !image;
     for (const button of socials) button.disabled = !image;

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { featuredRecapYear } from "../public/annual-recap-data.js";
 import { createPageData } from "../public/page-data.js";
 
@@ -48,4 +50,33 @@ test("date slices contribute to the same conversation without dropping calls", (
   assert.equal(recap.calls, 4);
   assert.deepEqual(recap.projects, [{ name: "Alpha", calls: 4, conversations: 2 }]);
   assert.equal(recap.months[9].calls, 2);
+});
+
+test("native recap sharing sends the PNG without a text alternative", async () => {
+  const source = readFileSync(new URL("../public/annual-recap-ui.js", import.meta.url), "utf8");
+  const dialogCode = source.slice(source.indexOf("function createShareDialog("), source.indexOf("let openShareDialog;"));
+  const image = new File(["test image"], "codex-2026-activity.png", { type: "image/png" });
+  let checked;
+  let shared;
+  const createDialog = runInNewContext(`${dialogCode}\ncreateShareDialog`, {
+    createShareImage: () => image,
+    navigator: {
+      canShare: data => { checked = data; return true; },
+      share: async data => { shared = data; },
+    },
+  });
+  const events = new Map();
+  const dialog = {
+    querySelector: () => ({}), querySelectorAll: () => [],
+    addEventListener: (name, callback) => events.set(name, callback),
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+  };
+  createDialog(dialog, key => key)({ title: "My recap" }, 0);
+  await events.get("click")({
+    target: { closest: () => ({ dataset: { shareAction: "native" } }) },
+  });
+  assert.equal(checked, shared);
+  assert.deepEqual(Object.keys(shared), ["files"]);
+  assert.equal(shared.files[0], image);
 });
