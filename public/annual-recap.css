@@ -80,6 +80,10 @@ body[data-page="statistics"] .periods { display: none; }
 }
 .recap-button:hover { filter: brightness(1.15); }
 .recap-story .recap-button { margin-top: 14px; border-color: var(--recap-line); background: color-mix(in srgb, var(--recap-tone) 10%, var(--recap-paper)); color: var(--recap-tone); }
+.recap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
+.recap-share .recap-card-actions { margin-block-start: 28px; }
+.recap-card-actions .recap-button { margin-top: 0; }
+.recap-graphic .recap-share-status:not(:empty) { margin-top: 8px; color: var(--recap-muted); font-size: 13px; }
 .recap-details-button:not(.has-count)::after { content: "+"; margin-inline-start: .6em; }
 .recap-details-button[aria-expanded="true"]:not(.has-count)::after { content: "−"; }
 .recap-count { margin-inline-start: .5em; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 15%, transparent); font-variant-numeric: tabular-nums; }
@@ -96,8 +100,6 @@ body[data-page="statistics"] .periods { display: none; }
 .recap-metrics > div { padding-inline-start: 9px; border-inline-start: 2px solid var(--recap-line); }
 .recap-metrics dt { color: var(--recap-muted); font-size: 13px; }
 .recap-metrics dd { color: var(--recap-tone); font-size: clamp(20px, 3vw, 28px); font-weight: 800; overflow-wrap: anywhere; }
-.recap-opt-in { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; color: var(--recap-muted); font-size: 14px; }
-.recap-opt-in input { width: 16px; height: 16px; accent-color: var(--recap-tone); }
 .recap-story .recap-share-art {
   max-width: 305px; margin-inline: auto; border-radius: 11px; padding: 15px 17px;
   background: #d9f6ac; color: #1c2a17; box-shadow: 4px 4px 0 #a4bd79, 8px 8px 0 #536640; transform: rotate(-2deg);

@@ -3,7 +3,7 @@ const terms = [
   "recap.models", "recap.peak", "recap.summary", "recap.activityTitle", "recap.activeDays", "recap.streak",
   "recap.rhythm", "recap.dailyAverage", "recap.daysBetween", "recap.noCalls", "recap.outside", "recap.weekdays",
   "recap.projectTitle", "recap.part", "recap.allProjects", "recap.modelTitle", "recap.allModels", "recap.peakTitle",
-  "recap.byMonth", "recap.month", "recap.partial", "recap.yearShare", "recap.shareTitle", "recap.includeProject",
+  "recap.byMonth", "recap.month", "recap.partial", "recap.yearShare", "recap.shareTitle", "recap.share",
   "recap.download", "recap.full", "recap.cachedShare", "recap.previous", "recap.next", "recap.progress", "recap.restart",
 ];
 const messages = {
@@ -11,55 +11,55 @@ const messages = {
     "Activité", "Modèles", "Mois record", "Récap", "Ton année en un chiffre", "Jours actifs", "{n} jours d’affilée pour ta meilleure série.",
     "Voir mon rythme", "Appels par jour actif", "Jours du premier au dernier appel", "Sans appel", "Hors période", "Jours actifs par jour de la semaine",
     "Ton projet de l’année", "Part des appels", "Voir tous les projets", "Ton modèle de prédilection", "Voir tous les modèles", "Ton mois le plus intense",
-    "Voir mois par mois", "Mois", "Mois partiel", "{n} des appels enregistrés cette année", "Ton récap à partager", "Afficher mon projet principal",
+    "Voir mois par mois", "Mois", "Mois partiel", "{n} des appels enregistrés cette année", "Ton récap à partager", "Partager",
     "Télécharger l’image", "Voir le bilan complet", "Part des tokens d’entrée en cache", "Précédent", "Suivant", "Carte {n} sur {total}", "Revoir"],
   en: ["Statistics", "Year", "My year with Codex", "Calls recorded from {start} to {end} (UTC)", "No calls were recorded for this year.",
     "Activity", "Models", "Peak month", "Recap", "Your year in one number", "Active days", "{n} days in your longest streak.",
     "See my activity", "Calls per active day", "Days from first to last call", "No calls", "Outside range", "Active days by weekday",
     "Your top project", "Share of calls", "See all projects", "Your most-used model", "See all models", "Your busiest month",
-    "See month by month", "Month", "Partial month", "{n} of recorded calls this year", "Your recap to share", "Include my top project",
+    "See month by month", "Month", "Partial month", "{n} of recorded calls this year", "Your recap to share", "Share",
     "Download image", "See full summary", "Share of input tokens read from cache", "Previous", "Next", "Card {n} of {total}", "Start again"],
   de: ["Statistiken", "Jahr", "Mein Jahr mit Codex", "Erfasste Aufrufe vom {start} bis {end} (UTC)", "Für dieses Jahr wurden keine Aufrufe erfasst.",
     "Aktivität", "Modelle", "Rekordmonat", "Rückblick", "Dein Jahr in einer Zahl", "Aktive Tage", "{n} Tage in Folge in deiner längsten Serie.",
     "Meine Aktivität ansehen", "Aufrufe pro aktivem Tag", "Tage vom ersten bis zum letzten Aufruf", "Keine Aufrufe", "Außerhalb des Zeitraums", "Aktive Tage nach Wochentag",
     "Dein meistgenutztes Projekt", "Anteil der Aufrufe", "Alle Projekte anzeigen", "Dein meistgenutztes Modell", "Alle Modelle anzeigen", "Dein aktivster Monat",
-    "Monate anzeigen", "Monat", "Unvollständiger Monat", "{n} der erfassten Aufrufe in diesem Jahr", "Dein Rückblick zum Teilen", "Mein Top-Projekt anzeigen",
+    "Monate anzeigen", "Monat", "Unvollständiger Monat", "{n} der erfassten Aufrufe in diesem Jahr", "Dein Rückblick zum Teilen", "Teilen",
     "Bild herunterladen", "Gesamte Übersicht anzeigen", "Anteil der Eingabetokens aus dem Cache", "Zurück", "Weiter", "Karte {n} von {total}", "Erneut ansehen"],
   es: ["Estadísticas", "Año", "Mi año con Codex", "Llamadas registradas del {start} al {end} (UTC)", "No se registraron llamadas este año.",
     "Actividad", "Modelos", "Mes récord", "Resumen", "Tu año en una cifra", "Días activos", "{n} días seguidos en tu mejor racha.",
     "Ver mi actividad", "Llamadas por día activo", "Días entre la primera y la última llamada", "Sin llamadas", "Fuera del periodo", "Días activos por día de la semana",
     "Tu proyecto más usado", "Porcentaje de llamadas", "Ver todos los proyectos", "Tu modelo más usado", "Ver todos los modelos", "Tu mes más activo",
-    "Ver mes a mes", "Mes", "Mes parcial", "{n} de las llamadas registradas este año", "Tu resumen para compartir", "Incluir mi proyecto principal",
+    "Ver mes a mes", "Mes", "Mes parcial", "{n} de las llamadas registradas este año", "Tu resumen para compartir", "Compartir",
     "Descargar imagen", "Ver resumen completo", "Porcentaje de tokens de entrada en caché", "Anterior", "Siguiente", "Tarjeta {n} de {total}", "Volver a ver"],
   it: ["Statistiche", "Anno", "Il mio anno con Codex", "Chiamate registrate dal {start} al {end} (UTC)", "Nessuna chiamata registrata per quest’anno.",
     "Attività", "Modelli", "Mese record", "Riepilogo", "Il tuo anno in un numero", "Giorni attivi", "{n} giorni consecutivi nella tua serie migliore.",
     "Vedi la mia attività", "Chiamate per giorno attivo", "Giorni dalla prima all’ultima chiamata", "Nessuna chiamata", "Fuori periodo", "Giorni attivi per giorno della settimana",
     "Il tuo progetto più usato", "Percentuale di chiamate", "Vedi tutti i progetti", "Il tuo modello più usato", "Vedi tutti i modelli", "Il tuo mese più attivo",
-    "Vedi mese per mese", "Mese", "Mese parziale", "{n} delle chiamate registrate quest’anno", "Il tuo riepilogo da condividere", "Includi il mio progetto principale",
+    "Vedi mese per mese", "Mese", "Mese parziale", "{n} delle chiamate registrate quest’anno", "Il tuo riepilogo da condividere", "Condividi",
     "Scarica immagine", "Vedi il riepilogo completo", "Percentuale di token di input in cache", "Indietro", "Avanti", "Scheda {n} di {total}", "Ricomincia"],
   pt: ["Estatísticas", "Ano", "O meu ano com o Codex", "Chamadas registadas de {start} a {end} (UTC)", "Não há chamadas registadas neste ano.",
     "Atividade", "Modelos", "Mês recorde", "Resumo", "O teu ano num número", "Dias ativos", "{n} dias consecutivos na tua melhor série.",
     "Ver a minha atividade", "Chamadas por dia ativo", "Dias entre a primeira e a última chamada", "Sem chamadas", "Fora do período", "Dias ativos por dia da semana",
     "O teu projeto mais utilizado", "Percentagem de chamadas", "Ver todos os projetos", "O teu modelo mais utilizado", "Ver todos os modelos", "O teu mês mais ativo",
-    "Ver mês a mês", "Mês", "Mês parcial", "{n} das chamadas registadas neste ano", "O teu resumo para partilhar", "Incluir o meu projeto principal",
+    "Ver mês a mês", "Mês", "Mês parcial", "{n} das chamadas registadas neste ano", "O teu resumo para partilhar", "Partilhar",
     "Descarregar imagem", "Ver resumo completo", "Percentagem de tokens de entrada em cache", "Anterior", "Seguinte", "Cartão {n} de {total}", "Rever"],
   ja: ["統計", "年", "Codex と過ごした一年", "{start} から {end} までに記録された呼び出し（UTC）", "この年に記録された呼び出しはありません。",
     "アクティビティ", "モデル", "最多の月", "まとめ", "数字で見る一年", "利用日数", "最長連続利用は {n} 日。",
     "利用状況を見る", "利用日あたりの呼び出し数", "最初から最後の呼び出しまでの日数", "呼び出しなし", "期間外", "曜日別の利用日数",
     "最も利用したプロジェクト", "呼び出しの割合", "全プロジェクトを見る", "最も利用したモデル", "全モデルを見る", "最も利用した月",
-    "月別の詳細を見る", "月", "月の一部", "今年の記録済み呼び出しの {n}", "共有用のまとめ", "最多利用プロジェクトを表示",
+    "月別の詳細を見る", "月", "月の一部", "今年の記録済み呼び出しの {n}", "共有用のまとめ", "共有",
     "画像をダウンロード", "詳細を見る", "キャッシュから読み込まれた入力トークンの割合", "前へ", "次へ", "{total} 枚中 {n} 枚目", "最初から見る"],
   ru: ["Статистика", "Год", "Мой год с Codex", "Вызовы с {start} по {end} (UTC)", "За этот год вызовы не зарегистрированы.",
     "Активность", "Модели", "Месяц-рекорд", "Итоги", "Твой год в одном числе", "Активные дни", "{n} дней подряд в самой длинной серии.",
     "Моя активность", "Вызовов на активный день", "Дней с первого до последнего вызова", "Нет вызовов", "Вне периода", "Активные дни по дням недели",
     "Твой главный проект", "Доля вызовов", "Все проекты", "Твоя самая популярная модель", "Все модели", "Твой самый активный месяц",
-    "Посмотреть по месяцам", "Месяц", "Неполный месяц", "{n} всех вызовов за этот год", "Твои итоги для публикации", "Добавить мой главный проект",
+    "Посмотреть по месяцам", "Месяц", "Неполный месяц", "{n} всех вызовов за этот год", "Твои итоги для публикации", "Поделиться",
     "Скачать изображение", "Все итоги", "Доля входных токенов из кэша", "Назад", "Далее", "Карточка {n} из {total}", "Посмотреть снова"],
   zh: ["统计", "年份", "我的 Codex 年度回顾", "{start} 至 {end} 记录的调用（UTC）", "这一年没有记录到调用。",
     "活动", "模型", "高峰月份", "回顾", "用一个数字回顾这一年", "活跃天数", "最长连续活跃 {n} 天。",
     "查看我的活动", "每个活跃日的调用数", "从首次到末次调用的天数", "没有调用", "不在统计期间", "各星期几的活跃天数",
     "你最常用的项目", "调用占比", "查看所有项目", "你最常用的模型", "查看所有模型", "你最活跃的月份",
-    "查看逐月统计", "月份", "部分月份", "占今年已记录调用的 {n}", "分享你的年度回顾", "显示我的主要项目",
+    "查看逐月统计", "月份", "部分月份", "占今年已记录调用的 {n}", "分享你的年度回顾", "分享",
     "下载图片", "查看完整统计", "从缓存读取的输入令牌占比", "上一张", "下一张", "第 {n} 张，共 {total} 张", "重新查看"],
 };
 const shortNav = { fr: "Stats", en: "Stats", de: "Statistik", es: "Estadíst.", it: "Statistiche", pt: "Estatíst.", ja: "統計", ru: "Стат.", zh: "统计" };
@@ -107,12 +107,25 @@ const introMessages = {
     "新年快乐！", "感谢你使用 Codex Usage。感谢你的信任，也很高兴能陪伴你使用 Codex 工作。",
     "查看统计", "重看介绍", "正在准备统计数据…", "统计数据已准备好", "重试", "第 {n} 步，共 2 步"],
 };
+const shareFeedback = {
+  fr: ["Téléchargement de l’image lancé.", "Impossible de préparer l’image."],
+  en: ["Image download started.", "Could not prepare the image."],
+  de: ["Bilddownload gestartet.", "Das Bild konnte nicht erstellt werden."],
+  es: ["Descarga de la imagen iniciada.", "No se pudo preparar la imagen."],
+  it: ["Download dell’immagine avviato.", "Impossibile preparare l’immagine."],
+  pt: ["Transferência da imagem iniciada.", "Não foi possível preparar a imagem."],
+  ja: ["画像のダウンロードを開始しました。", "画像を作成できませんでした。"],
+  ru: ["Загрузка изображения началась.", "Не удалось подготовить изображение."],
+  zh: ["已开始下载图片。", "无法生成图片。"],
+};
 export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([language, labels]) => [
   language, {
     ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])),
     ...Object.fromEntries(introTerms.map((key, i) => [key, introMessages[language][i]])),
     "recap.reset": resetLabels[language][0],
     "recap.resetDone": resetLabels[language][1],
+    "recap.shareDownload": shareFeedback[language][0],
+    "recap.shareError": shareFeedback[language][1],
     "nav.statisticsShort": shortNav[language],
   },
 ]));
@@ -122,26 +135,35 @@ const date = day => new Date(day + "T00:00:00Z");
 const themes = ["activity", "project", "model", "month", "share"];
 const spinner = () => '<span class="page-loader-spinner" aria-hidden="true"></span>';
 
-function saveShareCard(lines, period, title, filename, project) {
+const sharePalettes = [
+  ["#202c20", "#d5ffa0"], ["#302017", "#ffbd91"], ["#272138", "#d6c2ff"],
+  ["#2b2717", "#ffe497"], ["#1d2821", "#d9f6ac"],
+];
+
+function createShareImage({ title, lines, year, period }, chapter) {
   const canvas = document.createElement("canvas");
   canvas.width = 940;
   canvas.height = 720;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.fillStyle = "#1d2821";
+  if (!ctx) throw new Error("Canvas is unavailable");
+  const [ink, paper] = sharePalettes[chapter];
+  ctx.fillStyle = ink;
   ctx.fillRect(0, 0, 940, 720);
-  ctx.fillStyle = "#d9f6ac";
+  ctx.fillStyle = paper;
   ctx.beginPath();
   ctx.roundRect(38, 38, 864, 644, 24);
   ctx.fill();
-  ctx.fillStyle = "#1c2a17";
+  ctx.fillStyle = ink;
   ctx.font = "700 23px system-ui";
-  ctx.fillText("LOCAL USAGE", 85, 110);
+  ctx.fillText("CODEX USAGE", 85, 110);
+  ctx.textAlign = "right";
+  ctx.fillText(year, 855, 110);
+  ctx.textAlign = "left";
   ctx.font = "800 54px system-ui";
   ctx.fillText(title, 85, 195, 770);
   lines.forEach(([label, value], index) => {
     const y = 290 + index * 90;
-    ctx.strokeStyle = "#aabe8d";
+    ctx.strokeStyle = `${ink}40`;
     ctx.beginPath();
     ctx.moveTo(85, y + 20);
     ctx.lineTo(855, y + 20);
@@ -154,17 +176,20 @@ function saveShareCard(lines, period, title, filename, project) {
     ctx.textAlign = "left";
   });
   ctx.font = "600 24px system-ui";
-  if (project) ctx.fillText(project, 85, 575, 770);
   ctx.fillText(period, 85, 625, 770);
-  canvas.toBlob(blob => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+  // Encode during the click so the operating system still accepts the share gesture.
+  const encoded = canvas.toDataURL("image/png");
+  const bytes = Uint8Array.from(atob(encoded.split(",")[1]), character => character.charCodeAt(0));
+  return new File([bytes], `codex-${year}-${themes[chapter]}.png`, { type: "image/png" });
+}
+
+function downloadShareImage(image) {
+  const url = URL.createObjectURL(image);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = image.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null, onReset = null, controls = null }) {
@@ -172,7 +197,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
   let chapter = 0;
   let shown;
   const expanded = new Set();
-  let includeProject = false;
+  let shareCard;
   const storyLabels = ["recap.activity", "nav.projects", "recap.models", "recap.peak", "recap.summary"];
   const part = (value, total) => total ? value / total : 0;
   const detailId = `${root.id}Detail`;
@@ -203,9 +228,6 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
 
   root.addEventListener("change", event => {
     if (event.target.matches("[data-recap-year]")) onYearChange(Number(event.target.value));
-    if (!event.target.matches("[data-recap-include]")) return;
-    includeProject = event.target.checked;
-    root.querySelector("[data-recap-share-project]").hidden = !includeProject;
   });
   function handleClick(event) {
     const button = event.target.closest("button[data-recap-action]");
@@ -234,11 +256,8 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       root.querySelector('[data-recap-action="detail"]').focus();
       return;
     }
-    if (action === "download") {
-      const { recap, locale } = input;
-      const number = new Intl.NumberFormat(locale);
-      saveShareCard(shareLines(recap, number), coveredPeriod(recap, locale), t("recap.title"),
-        `codex-${recap.year}.png`, includeProject ? recap.projects[0]?.name : "");
+    if (action === "share" || action === "download") {
+      void shareImage(action);
       return;
     }
     render();
@@ -246,6 +265,27 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
   }
   root.addEventListener("click", handleClick);
   controls?.addEventListener("click", handleClick);
+
+  async function shareImage(action) {
+    const feedback = root.querySelector("[data-recap-share-status]");
+    feedback.textContent = "";
+    try {
+      const image = createShareImage(shareCard, chapter);
+      const files = [image];
+      if (action === "share" && navigator.share && navigator.canShare?.({ files })) {
+        try {
+          await navigator.share({ files, title: shareCard.title });
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") return;
+        }
+      }
+      downloadShareImage(image);
+      feedback.textContent = t("recap.shareDownload");
+    } catch {
+      feedback.textContent = t("recap.shareError");
+    }
+  }
 
   function coveredPeriod(recap, locale) {
     const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
@@ -304,6 +344,11 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       const weekdays = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
       const weekdayRows = recap.weekdayDays.map((count, index) => [weekdays.format(Date.UTC(2026, 0, 5 + index)), "", number.format(count)]);
       return {
+        share: { title: t("recap.activityTitle"), lines: [
+          [t("recap.activeDays"), number.format(recap.days.length)],
+          [t("table.calls"), number.format(recap.calls)],
+          [t("recap.dailyAverage"), average],
+        ] },
         lead: heading("recap.activityTitle", `<strong class="recap-giant">${number.format(recap.days.length)}</strong> ${e(t("recap.activeDays"))}`,
           e(t("recap.streak", { n: number.format(recap.longestStreak) }))),
         graphic: `<div class="recap-calendar" aria-hidden="true">${calendar}</div><div class="recap-key" aria-hidden="true">
@@ -319,6 +364,11 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
         <div class="recap-track" aria-hidden="true"><i data-recap-width="${part(entry.calls, recap.calls) * 100}"></i></div>
       </li>`).join("");
       return {
+        share: { title: t("recap.projectTitle"), lines: [
+          [t("recap.part"), callShare(project.calls)],
+          [t("table.calls"), number.format(project.calls)],
+          [t("table.title"), number.format(project.conversations)],
+        ] },
         lead: heading("recap.projectTitle", breakProjectName(project.name),
           `<strong>${e(callShare(project.calls))}</strong> ${e(t("recap.part"))}`, e(t("kpi.conversations", { n: number.format(project.conversations) }))),
         graphic: `<ol class="recap-rank">${rank}</ol>`,
@@ -332,6 +382,10 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     if (chapter === 2) {
       const colored = Math.round(part(model.calls, recap.calls) * 100);
       return {
+        share: { title: knownModel(model.name), lines: [
+          [t("recap.part"), callShare(model.calls)],
+          [t("table.calls"), number.format(model.calls)],
+        ] },
         lead: heading("recap.modelTitle", e(knownModel(model.name)),
           `<strong>${e(callShare(model.calls))}</strong> ${e(t("recap.part"))}`, e(t("calls.count", { n: number.format(model.calls) }))),
         graphic: `<div class="recap-waffle" aria-hidden="true">${Array.from({ length: 100 }, (_, i) => `<i${i < colored ? ' class="is-active"' : ""}></i>`).join("")}</div>`,
@@ -343,6 +397,11 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     }
     if (chapter === 3) {
       return {
+        share: { title: monthName(peak.month), lines: [
+          [t("table.calls"), number.format(peak.calls)],
+          [t("recap.part"), callShare(peak.calls)],
+          [t("recap.activeDays"), number.format(peak.activeDays)],
+        ] },
         lead: heading("recap.peakTitle", e(monthName(peak.month)),
           `<strong>${number.format(peak.calls)}</strong> ${e(t("table.calls"))}`, e(t("recap.yearShare", { n: callShare(peak.calls) }))),
         graphic: `<div class="recap-bars" aria-hidden="true">${recap.months.map(entry => `<div${entry === peak ? ' class="is-peak"' : ""}>
@@ -355,12 +414,11 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       };
     }
     return {
+      share: { title: t("recap.title"), lines: shareLines(recap, number) },
       lead: `<div><h3 class="recap-label">${e(t("recap.shareTitle"))}</h3><p class="recap-headline">${recap.year}</p>
-        <label class="recap-opt-in"><input type="checkbox" data-recap-include${includeProject ? " checked" : ""}> ${e(t("recap.includeProject"))}</label>
         <button class="recap-button" type="button" data-recap-action="download">${e(t("recap.download"))}</button></div>`,
-      graphic: `<figure class="recap-share-art"><div class="recap-share-brand">LOCAL USAGE <span>${recap.year}</span></div>
+      graphic: `<figure class="recap-share-art"><div class="recap-share-brand">CODEX USAGE <span>${recap.year}</span></div>
         <p>${e(t("recap.title"))}</p><dl>${shareLines(recap, number).map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>
-        <small data-recap-share-project${includeProject ? "" : " hidden"}>${e(project.name)}</small>
         <small>${e(coveredPeriod(recap, locale))}</small></figure>`,
       detailLabel: "recap.full",
       detail: metrics([
@@ -388,15 +446,19 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       root.innerHTML = content;
       return;
     }
-    const { lead, graphic, detailLabel, detailTitle = detailLabel, detailCount, detail } = story(recap, locale);
+    const { lead, graphic, detailLabel, detailTitle = detailLabel, detailCount, detail, share } = story(recap, locale);
+    shareCard = { ...share, year, period };
     const count = detailCount ? ` <span class="recap-count">${e(detailCount)}</span>` : "";
     const detailOpen = expanded.has(chapter);
     const step = (index, label) => `<button type="button" class="recap-button recap-step-button" data-recap-action="chapter" data-index="${index}">${e(t(label))}</button>`;
     content += `<nav class="recap-progress" aria-label="${e(t("recap.title"))}">${storyLabels.map((label, index) =>
       `<button type="button" data-recap-action="chapter" data-index="${index}"${index === chapter ? ' aria-current="step"' : ""}>${e(t(label))}</button>`).join("")}</nav>
       <article class="recap-story recap-${themes[chapter]}">${lead}
-        <div class="recap-graphic">${graphic}<button class="recap-button recap-details-button${count ? " has-count" : ""}" type="button" data-recap-action="detail"
-          aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}${count}</button></div>
+        <div class="recap-graphic">${graphic}<div class="recap-card-actions">
+          <button class="recap-button recap-details-button${count ? " has-count" : ""}" type="button" data-recap-action="detail"
+            aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}${count}</button>
+          <button class="recap-button" type="button" data-recap-action="share">${e(t("recap.share"))}</button>
+        </div><p class="recap-share-status" data-recap-share-status role="status"></p></div>
         <section class="recap-detail" id="${detailId}"${detailOpen ? "" : " hidden"}><h4>${e(t(detailTitle))}</h4>${detail}
           <button class="recap-button" type="button" data-recap-action="close-detail">${e(t("action.close"))}</button></section>
       </article>`;
@@ -427,7 +489,6 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       if (shown !== identity) {
         chapter = 0;
         expanded.clear();
-        includeProject = false;
         shown = identity;
       }
       input = next;
