@@ -52,7 +52,7 @@ test("date slices contribute to the same conversation without dropping calls", (
   assert.equal(recap.months[9].calls, 2);
 });
 
-function openTestShareDialog({ share, canShare = () => true, downloadShareImage }) {
+function openTestShareDialog({ share, canShare = () => true, downloadShareImage, mobile = false, copyShareImage }) {
   const source = readFileSync(new URL("../public/annual-recap-ui.js", import.meta.url), "utf8");
   const dialogCode = source.slice(source.indexOf("function canShareRecapImage("), source.indexOf("let openShareDialog;"));
   const image = new File(["test image"], "codex-2026-activity.png", { type: "image/png" });
@@ -61,12 +61,17 @@ function openTestShareDialog({ share, canShare = () => true, downloadShareImage 
     nativeShare: share,
     share,
     downloadShareImage,
+    copyShareImage,
+    ClipboardItem: class {},
+    navigator: { userAgentData: { mobile }, clipboard: { write() {} } },
+    matchMedia: () => ({ matches: false }),
   });
   const events = new Map();
   const feedback = {};
+  const socials = {};
+  const elements = { '[role="status"]': feedback, ".recap-share-socials": socials };
   const dialog = {
-    querySelector: selector => selector === '[role="status"]' ? feedback : {},
-    querySelectorAll: () => [],
+    querySelector: selector => elements[selector] ?? {},
     addEventListener: (name, callback) => events.set(name, callback),
     showModal() { this.open = true; },
     close() { this.open = false; },
@@ -76,7 +81,11 @@ function openTestShareDialog({ share, canShare = () => true, downloadShareImage 
   const click = shareAction => events.get("click")({
     target: { closest: () => ({ dataset: { shareAction } }) },
   });
-  return { dialog, image, feedback, open: () => show(data), click, shareDirect: () => shareRecapImage(data, show) };
+  const clickSocial = shareSocial => events.get("click")({
+    target: { closest: () => ({ dataset: { shareSocial } }) },
+    preventDefault: () => assert.fail("A social link must be able to open while the copy is pending"),
+  });
+  return { dialog, image, feedback, socials, open: () => show(data), click, clickSocial, shareDirect: () => shareRecapImage(data, show) };
 }
 
 test("native recap sharing sends the PNG without a text alternative", async () => {
@@ -134,10 +143,29 @@ test("direct mobile sharing passes the PNG immediately without opening the websi
 });
 
 test("direct mobile sharing opens the options menu when system sharing fails", async () => {
-  const { shareDirect, dialog, feedback } = openTestShareDialog({
+  const { shareDirect, dialog, feedback, socials } = openTestShareDialog({
+    mobile: true,
     share: async () => { throw new DOMException("Share failed", "AbortError"); },
   });
   await shareDirect();
   assert.equal(dialog.open, true);
   assert.equal(feedback.textContent, "recap.shareIncomplete");
+  assert.equal(socials.hidden, true);
+});
+
+test("desktop social links can open while clipboard permission is pending or denied", async () => {
+  const clipboard = Promise.withResolvers();
+  const { open, clickSocial, feedback, socials, image } = openTestShareDialog({
+    copyShareImage(file) {
+      assert.equal(file, image);
+      return clipboard.promise;
+    },
+  });
+  open();
+  assert.equal(socials.hidden, false);
+  const opening = clickSocial("discord");
+  assert.equal(feedback.textContent, "recap.shareAttach");
+  clipboard.reject(new DOMException("Clipboard denied", "NotAllowedError"));
+  await opening;
+  assert.equal(feedback.textContent, "recap.shareAttach");
 });

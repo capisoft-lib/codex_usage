@@ -122,17 +122,17 @@ const shareMessages = {
   ru: ["Поделиться PNG через приложение…", "Копировать изображение", "Изображение скопировано.", "Не удалось выполнить действие."],
   zh: ["通过应用分享 PNG…", "复制图片", "已复制图片。", "无法完成此操作。"],
 };
-const socialShareTerms = ["recap.sharePaste", "recap.shareAttach", "recap.shareOpenNetwork"];
+const socialShareTerms = ["recap.sharePaste", "recap.shareAttach"];
 const socialShareMessages = {
-  fr: ["Image copiée. Colle-la dans ton message ou ta publication.", "Télécharge l’image puis ajoute-la à ton message ou à ta publication.", "Ouvrir {network}"],
-  en: ["Image copied. Paste it into your message or post.", "Download the image, then attach it to your message or post.", "Open {network}"],
-  de: ["Bild kopiert. Füge es in deine Nachricht oder deinen Beitrag ein.", "Lade das Bild herunter und hänge es an deine Nachricht oder deinen Beitrag an.", "{network} öffnen"],
-  es: ["Imagen copiada. Pégala en tu mensaje o publicación.", "Descarga la imagen y adjúntala a tu mensaje o publicación.", "Abrir {network}"],
-  it: ["Immagine copiata. Incollala nel messaggio o nel post.", "Scarica l’immagine e allegala al messaggio o al post.", "Apri {network}"],
-  pt: ["Imagem copiada. Cola-a na tua mensagem ou publicação.", "Descarrega a imagem e anexa-a à tua mensagem ou publicação.", "Abrir {network}"],
-  ja: ["画像をコピーしました。メッセージや投稿に貼り付けてください。", "画像をダウンロードし、メッセージや投稿に添付してください。", "{network}を開く"],
-  ru: ["Изображение скопировано. Вставьте его в сообщение или публикацию.", "Скачайте изображение и прикрепите его к сообщению или публикации.", "Открыть {network}"],
-  zh: ["已复制图片。请粘贴到消息或帖子中。", "请下载图片，再添加到消息或帖子中。", "打开 {network}"],
+  fr: ["Image copiée. Colle-la dans ton message ou ta publication.", "Télécharge l’image puis ajoute-la à ton message ou à ta publication."],
+  en: ["Image copied. Paste it into your message or post.", "Download the image, then attach it to your message or post."],
+  de: ["Bild kopiert. Füge es in deine Nachricht oder deinen Beitrag ein.", "Lade das Bild herunter und hänge es an deine Nachricht oder deinen Beitrag an."],
+  es: ["Imagen copiada. Pégala en tu mensaje o publicación.", "Descarga la imagen y adjúntala a tu mensaje o publicación."],
+  it: ["Immagine copiata. Incollala nel messaggio o nel post.", "Scarica l’immagine e allegala al messaggio o al post."],
+  pt: ["Imagem copiada. Cola-a na tua mensagem ou publicação.", "Descarrega a imagem e anexa-a à tua mensagem ou publicação."],
+  ja: ["画像をコピーしました。メッセージや投稿に貼り付けてください。", "画像をダウンロードし、メッセージや投稿に添付してください。"],
+  ru: ["Изображение скопировано. Вставьте его в сообщение или публикацию.", "Скачайте изображение и прикрепите его к сообщению или публикации."],
+  zh: ["已复制图片。请粘贴到消息或帖子中。", "请下载图片，再添加到消息或帖子中。"],
 };
 const nativeShareFeedback = {
   fr: ["Choisis une application dans le menu de partage du système.", "Le partage système n’a pas abouti. Télécharge l’image pour l’ajouter depuis ton application."],
@@ -230,16 +230,12 @@ function copyShareImage(image) {
   return navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
 }
 
-function openSocialDestination(href) {
-  const popup = window.open("about:blank", "_blank");
-  if (!popup) return false;
-  popup.opener = null;
-  popup.location.replace(href);
-  return true;
-}
-
 function canShareRecapImage(data) {
   return Boolean(data && nativeShare && canShare(data));
+}
+
+function prefersSystemShare() {
+  return Boolean(navigator.userAgentData?.mobile || matchMedia("(hover: none) and (pointer: coarse)").matches);
 }
 
 async function shareRecapImage(data, openOptions) {
@@ -260,21 +256,12 @@ function createShareDialog(dialog, t) {
   const copy = dialog.querySelector('[data-share-action="copy"]');
   const download = dialog.querySelector('[data-share-action="download"]');
   const feedback = dialog.querySelector('[role="status"]');
-  const continueLink = dialog.querySelector('[data-share-continue]');
-  const socials = dialog.querySelectorAll('button[data-share-social]');
-  const destinations = {
-    whatsapp: () => `https://wa.me/?text=${encodeURIComponent(t("recap.title"))}`,
-    linkedin: () => "https://www.linkedin.com/feed/?shareActive=true",
-    x: () => "https://x.com/intent/tweet",
-    discord: () => "https://discord.com/channels/@me",
-    facebook: () => "https://www.facebook.com/",
-    instagram: () => "https://www.instagram.com/",
-  };
+  const socials = dialog.querySelector(".recap-share-socials");
   let current;
 
   dialog.addEventListener("close", () => { if (!dialog.open) current = null; });
   dialog.addEventListener("click", async event => {
-    const button = event.target.closest("button[data-share-action], button[data-share-social]");
+    const button = event.target.closest("button[data-share-action], a[data-share-social]");
     if (!button || !current?.image) return;
     const { shareAction: action, shareSocial: social } = button.dataset;
     const session = current;
@@ -290,7 +277,7 @@ function createShareDialog(dialog, t) {
     try {
       if (action === "download") {
         downloadShareImage(session.image);
-        if (continueLink.hidden) dialog.close();
+        dialog.close();
         return;
       }
       if (action === "native") {
@@ -300,28 +287,19 @@ function createShareDialog(dialog, t) {
         report("");
         return;
       }
-      report("");
       if (social) {
-        const href = destinations[social]();
-        continueLink.href = href;
-        continueLink.textContent = t("recap.shareOpenNetwork", { network: button.textContent.trim() });
-        continueLink.hidden = false;
-        let copied = false;
-        if (session.canCopy) {
-          try {
-            await copyShareImage(session.image);
-            copied = true;
-          } catch { /* The PNG download remains available. */ }
-        }
-        if (!stillOpen()) return;
-        report(copied ? "recap.sharePaste" : "recap.shareAttach");
-        if (session.latest === operation && copied && openSocialDestination(href)) continueLink.hidden = true;
+        // The link opens from the click itself even if clipboard access is slow or denied.
+        report("recap.shareAttach");
+        if (!session.canCopy) return;
+        await copyShareImage(session.image);
+        report("recap.sharePaste");
         return;
       }
+      report("");
       await copyShareImage(session.image);
       report("recap.shareCopied");
     } catch {
-      report(action === "native" ? "recap.shareIncomplete" : "recap.shareError");
+      if (!social) report(action === "native" ? "recap.shareIncomplete" : "recap.shareError");
     } finally {
       session.pending.delete(operation);
     }
@@ -335,8 +313,7 @@ function createShareDialog(dialog, t) {
     native.hidden = !canShareRecapImage(shareData);
     copy.disabled = !canCopy;
     download.disabled = !image;
-    for (const button of socials) button.disabled = !image;
-    continueLink.hidden = true;
+    socials.hidden = !image || prefersSystemShare();
     feedback.textContent = notice ? t(notice) : image ? "" : t("recap.shareError");
     dialog.showModal();
   };
@@ -345,7 +322,7 @@ function createShareDialog(dialog, t) {
 let openShareDialog;
 
 export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null, onReset = null, controls = null }) {
-  const preferSystemShare = Boolean(navigator.userAgentData?.mobile || matchMedia("(hover: none) and (pointer: coarse)").matches);
+  const preferSystemShare = prefersSystemShare();
   let sharing = false;
   let input;
   let chapter = 0;
