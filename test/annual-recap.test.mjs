@@ -52,31 +52,68 @@ test("date slices contribute to the same conversation without dropping calls", (
   assert.equal(recap.months[9].calls, 2);
 });
 
-test("native recap sharing sends the PNG without a text alternative", async () => {
+function openTestShareDialog({ share, canShare = () => true, downloadShareImage }) {
   const source = readFileSync(new URL("../public/annual-recap-ui.js", import.meta.url), "utf8");
   const dialogCode = source.slice(source.indexOf("function createShareDialog("), source.indexOf("let openShareDialog;"));
   const image = new File(["test image"], "codex-2026-activity.png", { type: "image/png" });
-  let checked;
-  let shared;
   const createDialog = runInNewContext(`${dialogCode}\ncreateShareDialog`, {
     createShareImage: () => image,
-    navigator: {
-      canShare: data => { checked = data; return true; },
-      share: async data => { shared = data; },
-    },
+    downloadShareImage,
+    navigator: { canShare, share },
   });
   const events = new Map();
+  const feedback = {};
   const dialog = {
-    querySelector: () => ({}), querySelectorAll: () => [],
+    querySelector: selector => selector === '[role="status"]' ? feedback : {},
+    querySelectorAll: () => [],
     addEventListener: (name, callback) => events.set(name, callback),
     showModal() { this.open = true; },
     close() { this.open = false; },
   };
-  createDialog(dialog, key => key)({ title: "My recap" }, 0);
-  await events.get("click")({
-    target: { closest: () => ({ dataset: { shareAction: "native" } }) },
+  const show = createDialog(dialog, key => key);
+  const open = () => show({ title: "My recap" }, 0);
+  const click = shareAction => events.get("click")({
+    target: { closest: () => ({ dataset: { shareAction } }) },
   });
+  open();
+  return { dialog, image, feedback, open, click };
+}
+
+test("native recap sharing sends the PNG without a text alternative", async () => {
+  let checked;
+  let shared;
+  const { click, image } = openTestShareDialog({
+    canShare: data => { checked = data; return true; },
+    share: async data => { shared = data; },
+  });
+  await click("native");
   assert.equal(checked, shared);
   assert.deepEqual(Object.keys(shared), ["files"]);
   assert.equal(shared.files[0], image);
+});
+
+test("a pending native share leaves PNG download available", async () => {
+  let downloaded;
+  const share = Promise.withResolvers();
+  const { click, dialog, feedback, image } = openTestShareDialog({
+    share: () => share.promise,
+    downloadShareImage: file => { downloaded = file; },
+  });
+  const pending = click("native");
+  assert.equal(feedback.textContent, "recap.shareWaiting");
+  await click("download");
+  assert.equal(downloaded, image);
+  assert.equal(dialog.open, false);
+  share.reject(new DOMException("Share failed", "AbortError"));
+  await pending;
+  assert.equal(feedback.textContent, "recap.shareWaiting");
+});
+
+test("a rejected native share shows the PNG fallback in the open menu", async () => {
+  const { click, dialog, feedback } = openTestShareDialog({
+    share: async () => { throw new DOMException("Share failed", "AbortError"); },
+  });
+  await click("native");
+  assert.equal(dialog.open, true);
+  assert.equal(feedback.textContent, "recap.shareIncomplete");
 });

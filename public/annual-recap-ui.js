@@ -131,12 +131,25 @@ const socialShareMessages = {
   ru: ["Изображение скопировано. Вставьте его в сообщение или публикацию.", "Скачайте изображение и прикрепите его к сообщению или публикации.", "Открыть {network}"],
   zh: ["已复制图片。请粘贴到消息或帖子中。", "请下载图片，再添加到消息或帖子中。", "打开 {network}"],
 };
+const nativeShareFeedback = {
+  fr: ["Choisis une application dans le menu de partage du système.", "Le partage système n’a pas abouti. Télécharge l’image pour l’ajouter depuis ton application."],
+  en: ["Choose an app in your device’s share menu.", "System sharing did not complete. Download the image to attach it in your app."],
+  de: ["Wähle eine App im Teilen-Menü deines Geräts.", "Das Teilen wurde nicht abgeschlossen. Lade das Bild herunter und füge es in deiner App hinzu."],
+  es: ["Elige una aplicación en el menú de compartir del dispositivo.", "No se completó el envío. Descarga la imagen para adjuntarla desde la aplicación."],
+  it: ["Scegli un’app nel menu di condivisione del dispositivo.", "La condivisione non è riuscita. Scarica l’immagine per allegarla dall’app."],
+  pt: ["Escolhe uma aplicação no menu de partilha do dispositivo.", "A partilha não foi concluída. Descarrega a imagem para a anexar na aplicação."],
+  ja: ["端末の共有メニューでアプリを選んでください。", "共有が完了しませんでした。画像をダウンロードしてアプリから添付してください。"],
+  ru: ["Выберите приложение в системном меню «Поделиться».", "Системная отправка не завершилась. Скачайте изображение и прикрепите его в приложении."],
+  zh: ["请在设备的分享菜单中选择应用。", "系统分享未完成。请下载图片，再从应用中添加。"],
+};
 export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([language, labels]) => [
   language, {
     ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])),
     ...Object.fromEntries(introTerms.map((key, i) => [key, introMessages[language][i]])),
     ...Object.fromEntries(shareTerms.map((key, i) => [key, shareMessages[language][i]])),
     ...Object.fromEntries(socialShareTerms.map((key, i) => [key, socialShareMessages[language][i]])),
+    "recap.shareWaiting": nativeShareFeedback[language][0],
+    "recap.shareIncomplete": nativeShareFeedback[language][1],
     "recap.reset": resetLabels[language][0],
     "recap.resetDone": resetLabels[language][1],
     "nav.statisticsShort": shortNav[language],
@@ -236,15 +249,37 @@ function createShareDialog(dialog, t) {
   dialog.addEventListener("close", () => { if (!dialog.open) current = null; });
   dialog.addEventListener("click", async event => {
     const button = event.target.closest("button[data-share-action], button[data-share-social]");
-    if (!button || !current?.image || current.busy) return;
+    if (!button || !current?.image) return;
     const { shareAction: action, shareSocial: social } = button.dataset;
     const session = current;
-    session.busy = true;
-    if (action !== "download" || continueLink.hidden) feedback.textContent = "";
+    const operation = action || social;
+    if (session.pending.has(operation)) return;
+    session.pending.add(operation);
+    session.latest = operation;
+    const stillOpen = () => current === session && dialog.open;
+    const report = key => {
+      if (stillOpen() && session.latest === operation) feedback.textContent = key ? t(key) : "";
+    };
+
     try {
+      if (action === "download") {
+        downloadShareImage(session.image);
+        if (continueLink.hidden) dialog.close();
+        return;
+      }
+      if (action === "native") {
+        // Some apps pick text and discard the image when the payload mixes types.
+        report("recap.shareWaiting");
+        await navigator.share(session.shareData);
+        report("");
+        return;
+      }
+      report("");
       if (social) {
-        continueLink.hidden = true;
         const href = destinations[social]();
+        continueLink.href = href;
+        continueLink.textContent = t("recap.shareOpenNetwork", { network: button.textContent.trim() });
+        continueLink.hidden = false;
         let copied = false;
         if (session.canCopy) {
           try {
@@ -252,26 +287,17 @@ function createShareDialog(dialog, t) {
             copied = true;
           } catch { /* The PNG download remains available. */ }
         }
-        if (current !== session || !dialog.open) return;
-        feedback.textContent = t(copied ? "recap.sharePaste" : "recap.shareAttach");
-        if (!copied || !openSocialDestination(href)) {
-          continueLink.href = href;
-          continueLink.textContent = t("recap.shareOpenNetwork", { network: button.textContent.trim() });
-          continueLink.hidden = false;
-        }
+        if (!stillOpen()) return;
+        report(copied ? "recap.sharePaste" : "recap.shareAttach");
+        if (session.latest === operation && copied && openSocialDestination(href)) continueLink.hidden = true;
         return;
       }
-      // Some apps pick text and discard the image when the payload mixes types.
-      if (action === "native") await navigator.share(session.shareData);
-      if (action === "copy") await copyShareImage(session.image);
-      if (action === "download") downloadShareImage(session.image);
-      if (current !== session || !dialog.open) return;
-      if (action === "copy") feedback.textContent = t("recap.shareCopied");
-      else if (action !== "download" || continueLink.hidden) dialog.close();
-    } catch (error) {
-      if (current === session && dialog.open && error.name !== "AbortError") feedback.textContent = t("recap.shareError");
+      await copyShareImage(session.image);
+      report("recap.shareCopied");
+    } catch {
+      report(action === "native" ? "recap.shareIncomplete" : "recap.shareError");
     } finally {
-      session.busy = false;
+      session.pending.delete(operation);
     }
   });
 
@@ -281,7 +307,7 @@ function createShareDialog(dialog, t) {
     try { image = createShareImage(card, chapter); } catch { /* Leave a clear error in the share dialog. */ }
     const canCopy = Boolean(image && typeof ClipboardItem === "function" && navigator.clipboard?.write);
     const shareData = image ? { files: [image] } : null;
-    current = { image, shareData, canCopy };
+    current = { image, shareData, canCopy, pending: new Set() };
     native.hidden = !(shareData && navigator.share && navigator.canShare?.(shareData));
     copy.disabled = !canCopy;
     download.disabled = !image;
