@@ -146,8 +146,11 @@ body:has(.recap-dialog[open]) { overflow: hidden; }
   width: 100%; margin-block-end: 14px; text-align: start;
   background: var(--accent); color: var(--on-accent); border-color: var(--accent);
 }
-.recap-share-socials { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 14px; }
-.recap-share-socials .recap-button { flex: 1 1 5rem; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.recap-share-socials { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-block-end: 14px; }
+.recap-share-socials .recap-button { padding-inline: 5px; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+@media (max-width: 350px) {
+  .recap-share-socials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .recap-share-actions { display: grid; gap: 8px; }
 .recap-share-actions .recap-button { text-align: start; }
 .recap-share-actions [hidden] { display: none; }

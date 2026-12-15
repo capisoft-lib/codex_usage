@@ -227,6 +227,9 @@ function createShareDialog(dialog, t) {
     whatsapp: () => `https://wa.me/?text=${encodeURIComponent(t("recap.title"))}`,
     linkedin: () => "https://www.linkedin.com/feed/?shareActive=true",
     x: () => "https://x.com/intent/tweet",
+    discord: () => "https://discord.com/channels/@me",
+    facebook: () => "https://www.facebook.com/",
+    instagram: () => "https://www.instagram.com/",
   };
   let current;
 
