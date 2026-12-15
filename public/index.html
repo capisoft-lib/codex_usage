@@ -393,6 +393,23 @@
     </a>
   </nav>
 
+  <dialog id="annualRecapDialog" class="recap-dialog" aria-labelledby="annualRecapDialogTitle">
+    <div class="recap-dialog-layout">
+      <header class="recap-dialog-header">
+        <h2 id="annualRecapDialogTitle" data-i18n="recap.title">Mon année avec Codex</h2>
+        <button class="recap-button recap-dialog-close" type="button" data-recap-dismiss aria-label="Fermer" data-i18n-aria="action.close">×</button>
+      </header>
+      <div class="recap-dialog-body" tabindex="0">
+        <section class="recap-intro" id="annualRecapIntro" aria-live="polite" aria-atomic="true"></section>
+        <div class="annual-recap" id="annualRecapDialogStats" hidden></div>
+      </div>
+      <footer class="recap-dialog-footer">
+        <div class="recap-dialog-status" role="status" aria-live="polite"></div>
+        <button class="recap-button recap-dialog-primary" type="button" autofocus></button>
+      </footer>
+    </div>
+  </dialog>
+
   <aside id="detailDrawer" class="drawer" aria-hidden="true">
     <div class="drawer-backdrop" data-close-drawer></div>
     <section class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">

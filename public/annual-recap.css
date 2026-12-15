@@ -6,7 +6,9 @@ body[data-page="statistics"] .periods { display: none; }
 .recap-header p { margin: 5px 0 0; font-size: 14px; color: var(--muted); }
 .recap-header label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .recap-header select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--text); }
-.recap-status { padding: 25px; color: var(--muted); }
+.recap-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.recap-status { display: flex; align-items: center; gap: 12px; min-height: 120px; padding: 25px; color: var(--muted); }
+.recap-status .page-loader-spinner, .recap-dialog-status .page-loader-spinner { flex: 0 0 20px; width: 20px; height: 20px; border-width: 2px; }
 .recap-progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
 .recap-progress button {
   min-width: 0; min-height: 44px; padding: 7px 2px; border: 0; border-top: 3px solid var(--line); border-radius: 3px;
@@ -105,6 +107,42 @@ body[data-page="statistics"] .periods { display: none; }
 .recap-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 14px; color: var(--muted); font-size: 13px; text-align: center; }
 .recap-controls button:first-child { justify-self: start; }
 .recap-controls button:last-child { justify-self: end; background: var(--accent); color: var(--on-accent); }
+body:has(.recap-dialog[open]) { overflow: hidden; }
+.recap-dialog {
+  box-sizing: border-box;
+  inline-size: min(62rem, calc(100vw - 2rem)); block-size: min(44rem, calc(100dvh - 2rem));
+  max-inline-size: none; max-block-size: none; margin: auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text);
+}
+.recap-dialog::backdrop { background: rgb(5 8 6 / 75%); }
+.recap-dialog [hidden] { display: none !important; }
+.recap-dialog-layout { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.recap-dialog-header, .recap-dialog-footer {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px clamp(14px, 4vw, 26px); background: var(--surface-raised);
+}
+.recap-dialog-header { border-bottom: 1px solid var(--line); }
+.recap-dialog-header h2 { margin: 0; font-size: clamp(17px, 3.6vw, 22px); letter-spacing: -.025em; }
+.recap-dialog-close { flex: 0 0 44px; padding: 0; font-size: 22px; }
+.recap-dialog-body { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.recap-dialog-body:has(.recap-intro:not([hidden])) {
+  background: radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--accent) 15%, var(--surface)), var(--surface) 68%);
+}
+.recap-dialog-body:focus-visible { outline-offset: -3px; }
+.recap-dialog-body .annual-recap { padding: clamp(12px, 3.4vw, 26px); }
+.recap-dialog-body .recap-header h2 { display: none; }
+.recap-dialog-body .recap-header p { margin-top: 0; }
+.recap-dialog-footer { border-top: 1px solid var(--line); min-height: 72px; }
+.recap-dialog-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.recap-dialog-primary { flex: 0 0 auto; max-width: 64%; background: var(--accent); color: var(--on-accent); border-color: var(--accent); overflow-wrap: anywhere; }
+.recap-intro {
+  min-height: 100%; display: flex; flex-direction: column; justify-content: center;
+  padding: clamp(24px, 8vw, 84px);
+}
+.recap-intro p { margin: 0; }
+.recap-intro-step { color: var(--accent); font: 650 12px/1.5 ui-monospace, Consolas, monospace; }
+.recap-intro h3 { margin: 12px 0 17px; font-size: clamp(30px, 7vw, 68px); font-weight: 800; line-height: 1.05; letter-spacing: -.06em; text-wrap: balance; overflow-wrap: anywhere; }
+.recap-intro .recap-intro-copy { max-width: 48ch; font-size: clamp(16px, 3vw, 20px); line-height: 1.5; color: var(--muted); }
 @media (max-width: 750px) {
   .recap-story { grid-template-columns: minmax(0, 1fr); }
   .recap-calendar { max-width: 420px; }
@@ -118,4 +156,7 @@ body[data-page="statistics"] .periods { display: none; }
   .recap-bars > div > div { height: 112px; }
   .recap-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recap-table { font-size: 13px; }
+  .recap-dialog { inline-size: calc(100vw - 1rem); block-size: calc(100dvh - 1rem); border-radius: 14px; }
+  .recap-dialog-primary { font-size: 13px; }
+  .recap-dialog-status { font-size: 12px; }
 }

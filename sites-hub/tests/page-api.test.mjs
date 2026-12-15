@@ -122,6 +122,7 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.deepEqual(recapData.sessions, []);
     assert.equal(recapData.pageData.recap.calls, 501);
     assert.equal(recapData.pageData.recap.conversations, 501);
+    assert.equal(recapData.pageData.recap.usage.inputTokens, 501000);
     assert.deepEqual(recapData.pageData.recap.projects.map(project => project.calls), [300, 201]);
     assert.ok(!JSON.stringify(recapData).includes("never-return-this-title"));
     const otherRecap = await route.GET(request({view:"statistics", year}, {"oai-authenticated-user-id":"other"}));
@@ -137,13 +138,17 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
       method, headers: { origin, "oai-authenticated-user-id": owner, "oai-authenticated-user-email": "viewer@example.test" },
     });
     assert.equal((await recapState.GET(new Request(stateUrl))).status, 401);
-    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: false });
+    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: false, available: true });
     assert.equal((await recapState.PUT(stateRequest("owner", "PUT", "https://other.example"))).status, 403);
     assert.deepEqual(await (await recapState.PUT(stateRequest("owner", "PUT"))).json(), { seen: true });
     assert.equal((await recapState.PUT(stateRequest("owner", "PUT"))).status, 200);
     assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: true });
-    assert.deepEqual(await (await recapState.GET(stateRequest("other"))).json(), { seen: false });
+    assert.deepEqual(await (await recapState.GET(stateRequest("other"))).json(), { seen: false, available: true });
+    assert.deepEqual(await (await recapState.GET(stateRequest("no-sessions"))).json(), { seen: false, available: false });
     assert.equal(database.prepare("SELECT count(*) AS count FROM dashboard_annual_recap_views").get().count, 1);
+    assert.equal((await recapState.DELETE(stateRequest("owner", "DELETE", "https://other.example"))).status, 403);
+    assert.deepEqual(await (await recapState.DELETE(stateRequest("owner", "DELETE"))).json(), { seen: false });
+    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: false, available: true });
 
     // Date bounds must track edits and new snapshots, including malformed dates.
     database.prepare("UPDATE mesh_sessions SET snapshot_json=? WHERE node_id='a' AND session_id='0001'").run(JSON.stringify({calls:[{...value,timestamp:'2020-01-01'}, {...value,timestamp:'invalid'}]}));

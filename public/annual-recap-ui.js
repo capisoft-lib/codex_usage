@@ -63,13 +63,51 @@ const messages = {
     "下载图片", "查看完整统计", "从缓存读取的输入令牌占比", "上一张", "下一张", "第 {n} 张，共 {total} 张", "重新查看"],
 };
 const shortNav = { fr: "Stats", en: "Stats", de: "Statistik", es: "Estadíst.", it: "Statistiche", pt: "Estatíst.", ja: "統計", ru: "Стат.", zh: "统计" };
+const introTerms = [
+  "recap.privacyTitle", "recap.privacyCopy", "recap.newYear", "recap.thanks", "recap.open", "recap.replay",
+  "recap.loading", "recap.ready", "recap.retry", "recap.introStep",
+];
+const introMessages = {
+  fr: ["Vos statistiques restent privées", "Nous avons préparé un récapitulatif de votre utilisation de Codex. Il est accessible dans votre tableau de bord privé.",
+    "Bonne année !", "Merci d’utiliser Local Usage. Votre confiance nous touche et nous sommes heureux de vous accompagner dans votre travail avec Codex.",
+    "Voir les statistiques", "Revoir l’introduction", "Préparation des statistiques…", "Statistiques prêtes", "Réessayer", "Étape {n} sur 2"],
+  en: ["Your stats stay private", "We prepared a recap of how you used Codex. You can find it in your private dashboard.",
+    "Happy New Year!", "Thank you for using Local Usage. We’re grateful for your trust and glad to be part of how you work with Codex.",
+    "See my stats", "Replay the introduction", "Preparing your stats…", "Your stats are ready", "Try again", "Step {n} of 2"],
+  de: ["Deine Statistiken bleiben privat", "Wir haben deine Codex-Nutzung zusammengefasst. Den Rückblick findest du in deinem privaten Dashboard.",
+    "Frohes neues Jahr!", "Danke, dass du Local Usage nutzt. Dein Vertrauen bedeutet uns viel und wir freuen uns, dich bei der Arbeit mit Codex zu begleiten.",
+    "Statistiken ansehen", "Einführung erneut ansehen", "Statistiken werden vorbereitet…", "Statistiken sind bereit", "Erneut versuchen", "Schritt {n} von 2"],
+  es: ["Tus estadísticas son privadas", "Hemos preparado un resumen de tu uso de Codex. Puedes consultarlo en tu panel privado.",
+    "¡Feliz Año Nuevo!", "Gracias por usar Local Usage. Agradecemos tu confianza y nos alegra acompañarte en tu trabajo con Codex.",
+    "Ver estadísticas", "Volver a ver la introducción", "Preparando tus estadísticas…", "Estadísticas listas", "Reintentar", "Paso {n} de 2"],
+  it: ["Le tue statistiche restano private", "Abbiamo preparato un riepilogo di come usi Codex. Lo trovi nella tua dashboard privata.",
+    "Buon anno!", "Grazie per usare Local Usage. Apprezziamo la tua fiducia e siamo felici di accompagnarti nel lavoro con Codex.",
+    "Vedi le statistiche", "Rivedi l’introduzione", "Preparazione delle statistiche…", "Statistiche pronte", "Riprova", "Passaggio {n} di 2"],
+  pt: ["As tuas estatísticas continuam privadas", "Preparámos um resumo da tua utilização do Codex. Podes consultá-lo no teu painel privado.",
+    "Feliz Ano Novo!", "Obrigado por utilizares o Local Usage. Agradecemos a tua confiança e é um prazer acompanhar o teu trabalho com o Codex.",
+    "Ver estatísticas", "Rever a introdução", "A preparar as tuas estatísticas…", "Estatísticas prontas", "Tentar novamente", "Passo {n} de 2"],
+  ja: ["統計情報は非公開です", "Codex の利用状況をまとめました。ご自身の非公開ダッシュボードでご覧いただけます。",
+    "明けましておめでとうございます！", "Local Usage をご利用いただきありがとうございます。ご信頼に感謝し、Codex でのお仕事をお手伝いできることをうれしく思います。",
+    "統計を見る", "紹介をもう一度見る", "統計を準備しています…", "統計の準備ができました", "再試行", "ステップ {n}/2"],
+  ru: ["Твоя статистика остаётся приватной", "Мы подготовили итоги твоей работы с Codex. Они доступны в твоей приватной панели.",
+    "С Новым годом!", "Спасибо, что пользуешься Local Usage. Мы ценим твоё доверие и рады помогать тебе в работе с Codex.",
+    "Посмотреть статистику", "Повторить вступление", "Готовим статистику…", "Статистика готова", "Попробовать снова", "Шаг {n} из 2"],
+  zh: ["你的统计数据始终私密", "我们为你准备了 Codex 使用情况回顾。你可以在自己的私人仪表板中查看。",
+    "新年快乐！", "感谢你使用 Local Usage。感谢你的信任，也很高兴能陪伴你使用 Codex 工作。",
+    "查看统计", "重看介绍", "正在准备统计数据…", "统计数据已准备好", "重试", "第 {n} 步，共 2 步"],
+};
 export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([language, labels]) => [
-  language, { ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])), "nav.statisticsShort": shortNav[language] },
+  language, {
+    ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])),
+    ...Object.fromEntries(introTerms.map((key, i) => [key, introMessages[language][i]])),
+    "nav.statisticsShort": shortNav[language],
+  },
 ]));
 
 const DAY = 86_400_000;
 const date = day => new Date(day + "T00:00:00Z");
 const themes = ["activity", "project", "model", "month", "share"];
+const spinner = () => '<span class="page-loader-spinner" aria-hidden="true"></span>';
 
 function saveShareCard(lines, period, title, filename, project) {
   const canvas = document.createElement("canvas");
@@ -116,7 +154,7 @@ function saveShareCard(lines, period, title, filename, project) {
   });
 }
 
-export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onShown }) {
+export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null }) {
   let input;
   let chapter = 0;
   let shown;
@@ -124,6 +162,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
   let includeProject = false;
   const storyLabels = ["recap.activity", "nav.projects", "recap.models", "recap.peak", "recap.summary"];
   const part = (value, total) => total ? value / total : 0;
+  const detailId = `${root.id}Detail`;
   let layoutWidth = 0;
   const resize = new ResizeObserver(([entry]) => {
     const width = entry.target.clientWidth;
@@ -160,8 +199,12 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     if (!button) return;
     const { recapAction: action, index } = button.dataset;
     if (action === "chapter") chapter = Number(index);
+    if (action === "replay") {
+      onReplay?.(input.year, button);
+      return;
+    }
     if (action === "detail") {
-      const panel = root.querySelector("#annual-recap-detail");
+      const panel = root.querySelector(`#${detailId}`);
       panel.hidden = !panel.hidden;
       button.setAttribute("aria-expanded", String(!panel.hidden));
       if (panel.hidden) expanded.delete(chapter);
@@ -317,13 +360,15 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
 
   function render() {
     resize.disconnect();
-    const { recap, year, minYear, maxYear, locale, loading, error } = input;
+    const { recap, year, minYear, maxYear, locale, loading, error, showPicker = true } = input;
     const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => maxYear - i);
     const period = recap?.calls ? coveredPeriod(recap, locale) : "";
+    const picker = showPicker ? `<label>${e(t("recap.year"))}<select data-recap-year>${years.map(item => `<option${item === year ? " selected" : ""}>${item}</option>`).join("")}</select></label>` : "";
+    const replay = onReplay ? `<button class="recap-button" type="button" data-recap-action="replay">${e(t("recap.replay"))}</button>` : "";
     let content = `<div class="recap-header"><div><h2>${e(t("recap.title"))}</h2>${period ? `<p>${e(period)}</p>` : ""}</div>
-      <label>${e(t("recap.year"))}<select data-recap-year>${years.map(item => `<option${item === year ? " selected" : ""}>${item}</option>`).join("")}</select></label></div>`;
+      <div class="recap-header-actions">${picker}${replay}</div></div>`;
     if (loading || error || !recap?.calls) {
-      content += `<p class="recap-status panel" role="${error ? "alert" : "status"}">${e(error || t(loading ? "quota.loading" : "recap.empty"))}</p>`;
+      content += `<p class="recap-status panel" role="${error ? "alert" : "status"}">${loading ? spinner() : ""}${e(error || t(loading ? "recap.loading" : "recap.empty"))}</p>`;
       root.innerHTML = content;
       return;
     }
@@ -334,8 +379,8 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       `<button type="button" data-recap-action="chapter" data-index="${index}"${index === chapter ? ' aria-current="step"' : ""}>${e(t(label))}</button>`).join("")}</nav>
       <article class="recap-story recap-${themes[chapter]}">${lead}
         <div class="recap-graphic">${graphic}<button class="recap-button recap-details-button" type="button" data-recap-action="detail"
-          aria-controls="annual-recap-detail" aria-expanded="${detailOpen}">${e(t(detailLabel))}</button></div>
-        <section class="recap-detail" id="annual-recap-detail"${detailOpen ? "" : " hidden"}><h4>${e(t(detailTitle))}</h4>${detail}
+          aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}</button></div>
+        <section class="recap-detail" id="${detailId}"${detailOpen ? "" : " hidden"}><h4>${e(t(detailTitle))}</h4>${detail}
           <button class="recap-button" type="button" data-recap-action="close-detail">${e(t("action.close"))}</button></section>
       </article><div class="recap-controls">${chapter ? step(chapter - 1, "recap.previous") : "<span></span>"}
       <span>${e(t("recap.progress", { n: chapter + 1, total: storyLabels.length }))}</span>
@@ -348,7 +393,6 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     }
     for (const mark of root.querySelectorAll("[data-recap-width]")) mark.style.width = `${mark.dataset.recapWidth}%`;
     for (const mark of root.querySelectorAll("[data-recap-height]")) mark.style.height = `${mark.dataset.recapHeight}%`;
-    if (!root.closest("[hidden]") && !document.hidden) onShown(shown, recap.year);
   }
 
   return {
@@ -357,7 +401,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       const action = root.contains(focus) ? focus?.dataset.recapAction : null;
       const focusYear = root.contains(focus) && focus?.matches("[data-recap-year]");
       const index = focus?.dataset.index;
-      const identity = `${next.source}:${next.year}`;
+      const identity = `${next.source}:${next.year}:${next.presentation ?? ""}`;
       if (shown !== identity) {
         chapter = 0;
         expanded.clear();
@@ -372,6 +416,95 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
           button.dataset.recapAction === action && button.dataset.index === index && button.className === focus.className);
         replacement?.focus();
       }
+    },
+  };
+}
+
+export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onPresented }) {
+  const body = dialog.querySelector(".recap-dialog-body");
+  const intro = dialog.querySelector(".recap-intro");
+  const stats = dialog.querySelector("#annualRecapDialogStats");
+  const status = dialog.querySelector(".recap-dialog-status");
+  const primary = dialog.querySelector(".recap-dialog-primary");
+  const header = dialog.querySelector(".recap-dialog-header h2");
+  let view;
+  let current;
+  let presentation = 0;
+
+  dialog.querySelector("[data-recap-dismiss]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => {
+    // The browser can deliver an older close event after a new opening.
+    if (dialog.open) return;
+    current?.controller.abort();
+    current = null;
+  });
+  primary.addEventListener("click", () => {
+    if (!current) return;
+    if (current.step < 2) {
+      current.step++;
+      body.scrollTop = 0;
+      render();
+      return;
+    }
+    if (current.error) fetchRecap(current);
+    else dialog.close();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) presented(); });
+
+  function presented() {
+    if (!dialog.open || document.hidden || !current || current.presented) return;
+    current.presented = true;
+    onPresented(current);
+  }
+
+  async function fetchRecap(session) {
+    session.loading = true;
+    session.error = null;
+    render();
+    try {
+      const data = await prepare(session, session.controller.signal);
+      if (!session.controller.signal.aborted) session.recap = data;
+    } catch (error) {
+      if (!session.controller.signal.aborted) session.error = t("load.error", { error: error.message });
+    } finally {
+      session.loading = false;
+      if (current === session && dialog.open) render();
+    }
+  }
+
+  function render() {
+    const { step, year, source, locale, recap, error, loading } = current;
+    const displayingStats = step === 2;
+    header.textContent = t("recap.title");
+    intro.hidden = displayingStats;
+    stats.hidden = !displayingStats;
+    if (displayingStats) {
+      view ??= createAnnualRecapView(stats, { t, escapeHtml: e });
+      view.update({ recap, error, loading, year, source, locale, minYear: year, maxYear: year, showPicker: false, presentation });
+    } else {
+      const title = step === 0 ? "recap.privacyTitle" : "recap.newYear";
+      const copy = step === 0 ? "recap.privacyCopy" : "recap.thanks";
+      intro.innerHTML = `<p class="recap-intro-step">${e(t("recap.introStep", { n: step + 1 }))}</p>
+        <h3>${e(t(title))}</h3><p class="recap-intro-copy">${e(t(copy))}</p>`;
+    }
+    status.innerHTML = displayingStats ? "" : loading
+      ? `${spinner()}<span>${e(t("recap.loading"))}</span>`
+      : e(t(error ? "load.errorToast" : recap?.calls ? "recap.ready" : "recap.empty"));
+    primary.textContent = t(step === 0 ? "recap.next" : step === 1 ? "recap.open" : error ? "recap.retry" : "action.close");
+  }
+
+  return {
+    isOpen: () => dialog.open,
+    open({ source, year, locale }) {
+      if (dialog.open) return;
+      current?.controller.abort();
+      presentation++;
+      current = { source, year, locale, step: 0, loading: true, controller: new AbortController() };
+      body.scrollTop = 0;
+      dialog.showModal();
+      void fetchRecap(current);
+      primary.focus();
+      requestAnimationFrame(() => requestAnimationFrame(presented));
     },
   };
 }
