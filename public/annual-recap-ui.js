@@ -124,6 +124,30 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
   let includeProject = false;
   const storyLabels = ["recap.activity", "nav.projects", "recap.models", "recap.peak", "recap.summary"];
   const part = (value, total) => total ? value / total : 0;
+  let layoutWidth = 0;
+  const resize = new ResizeObserver(([entry]) => {
+    const width = entry.target.clientWidth;
+    if (layoutWidth !== width) fitProjectTitle(entry.target);
+  });
+
+  function fitProjectTitle(title = root.querySelector(".recap-project .recap-headline")) {
+    if (!title?.clientWidth) return;
+    title.style.removeProperty("font-size");
+    const available = title.clientWidth;
+    layoutWidth = available;
+    const measure = document.createElement("span");
+    measure.className = "recap-title-measure";
+    measure.setAttribute("aria-hidden", "true");
+    measure.textContent = title.textContent;
+    title.append(measure);
+    const textWidth = measure.getBoundingClientRect().width;
+    measure.remove();
+    if (textWidth <= available) return;
+    const preferred = parseFloat(getComputedStyle(title).fontSize);
+    const minimum = Math.min(preferred, 1.25 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    // Keep a readable size for unusually long names, with breaks at word and case boundaries.
+    title.style.fontSize = `${Math.max(minimum, Math.floor(preferred * (available - 1) / textWidth))}px`;
+  }
 
   root.addEventListener("change", event => {
     if (event.target.matches("[data-recap-year]")) onYearChange(Number(event.target.value));
@@ -142,6 +166,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       button.setAttribute("aria-expanded", String(!panel.hidden));
       if (panel.hidden) expanded.delete(chapter);
       else expanded.add(chapter);
+      fitProjectTitle();
       return;
     }
     if (action === "close-detail") {
@@ -291,6 +316,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
   }
 
   function render() {
+    resize.disconnect();
     const { recap, year, minYear, maxYear, locale, loading, error } = input;
     const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => maxYear - i);
     const period = recap?.calls ? coveredPeriod(recap, locale) : "";
@@ -315,6 +341,11 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       <span>${e(t("recap.progress", { n: chapter + 1, total: storyLabels.length }))}</span>
       ${chapter < storyLabels.length - 1 ? step(chapter + 1, "recap.next") : step(0, "recap.restart")}</div>`;
     root.innerHTML = content;
+    const projectTitle = root.querySelector(".recap-project .recap-headline");
+    if (projectTitle) {
+      fitProjectTitle(projectTitle);
+      resize.observe(projectTitle);
+    }
     for (const mark of root.querySelectorAll("[data-recap-width]")) mark.style.width = `${mark.dataset.recapWidth}%`;
     for (const mark of root.querySelectorAll("[data-recap-height]")) mark.style.height = `${mark.dataset.recapHeight}%`;
     if (!root.closest("[hidden]") && !document.hidden) onShown(shown, recap.year);

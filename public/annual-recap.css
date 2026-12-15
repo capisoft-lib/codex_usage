@@ -32,6 +32,8 @@ body[data-page="statistics"] .periods { display: none; }
   font-size: clamp(34px, 5.6vw, 72px); font-weight: 800; line-height: 1.04; letter-spacing: -.065em; overflow-wrap: anywhere;
 }
 .recap-project .recap-headline, .recap-model .recap-headline { font-size: clamp(29px, 4.3vw, 60px); }
+.recap-project .recap-headline { transition-property: none; }
+.recap-title-measure { position: absolute; width: max-content; visibility: hidden; white-space: nowrap; overflow-wrap: normal; }
 .recap-giant { display: block; margin-bottom: 10px; color: var(--recap-tone); font-size: clamp(102px, 16vw, 170px); line-height: .79; letter-spacing: -.10em; }
 .recap-story .recap-explanation, .recap-story .recap-context { margin-top: 13px; color: var(--recap-muted); }
 .recap-explanation { font-size: 16px; }
