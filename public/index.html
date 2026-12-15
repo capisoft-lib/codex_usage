@@ -396,7 +396,7 @@
   <dialog id="annualRecapDialog" class="recap-dialog" aria-labelledby="annualRecapDialogTitle">
     <div class="recap-dialog-layout">
       <h2 id="annualRecapDialogTitle" class="recap-dialog-label" data-i18n="recap.title">Mon année avec Codex</h2>
-      <button class="recap-button recap-dialog-close" type="button" data-recap-dismiss aria-label="Fermer" data-i18n-aria="action.close">×</button>
+      <button class="recap-button recap-dialog-close" type="button" data-recap-dismiss aria-label="Fermer" data-i18n-aria="action.close"></button>
       <div class="recap-dialog-body" tabindex="0">
         <section class="recap-intro" id="annualRecapIntro">
           <div class="recap-intro-text" aria-live="polite" aria-atomic="true"></div>
@@ -405,8 +405,8 @@
       </div>
       <div class="recap-dialog-actions">
         <div class="recap-intro-actions">
-          <button class="recap-button recap-dialog-primary" type="button" autofocus></button>
           <div class="recap-dialog-status" role="status" aria-live="polite"></div>
+          <button class="recap-button recap-dialog-primary" type="button" autofocus></button>
         </div>
         <div class="recap-controls" hidden></div>
         <button type="button" class="recap-button recap-dialog-retry" data-i18n="recap.retry" hidden>Réessayer</button>
