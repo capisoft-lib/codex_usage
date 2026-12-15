@@ -56,20 +56,21 @@ const recapRows = `SELECT r.node_id,r.session_id,r.day_ms,r.model,r.calls,r.inpu
   WHERE n.owner_id=? AND n.revoked_at IS NULL AND d.dirty=0 AND d.day_ms BETWEEN ? AND ?
   ORDER BY r.node_id,r.session_id,r.day_ms,r.model`;
 
-export async function readRecapRollups(database, owner, start, end) {
+export async function readRecapRollups(database, owner, start, end, extraStatements = []) {
   for (let attempt = 0; attempt < 2; attempt++) {
     // Both reads share a snapshot. A concurrent sync can invalidate a day,
     // but that day cannot silently disappear from the result.
-    const [pending, summary] = await database.batch([
+    const [pending, summary, ...extraResults] = await database.batch([
       database.prepare(missingDays).bind(owner, start, end),
       database.prepare(recapRows).bind(owner, start, end),
+      ...extraStatements,
     ]);
     if (pending.results.length) {
       if (attempt === 0) await writeDays(database, pending.results);
       continue;
     }
 
-    return { sessions: recapSessions(summary.results), rebuilt: attempt > 0 };
+    return { sessions: recapSessions(summary.results), rebuilt: attempt > 0, extraResults };
   }
   return null;
 }
