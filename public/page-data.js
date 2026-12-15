@@ -4,10 +4,16 @@ import { codexCreditsOfCalls, usageProfilesOfCalls, compareUsageProfiles } from 
 import { projectIdentity, normalizeProjectGroups, OVERVIEW_PROJECT_LIMIT } from './project-identity.js';
 import { projectQuotaWindow, projectQuotaReading, quotaObservationInterval } from './project-allocation.js';
 import { createPricingReportAccumulator } from './pricing-ui.js';
+import { annualRecapRange, createAnnualRecap } from './annual-recap-data.js';
 
-export function parsePageQuery(value) {
+export function parsePageQuery(value, now = new Date()) {
   const q = typeof value === 'string' ? JSON.parse(value) : value;
-  if (!q || !['project-groups', 'overview', 'projects', 'conversations', 'settings', 'detail', 'pricing'].includes(q.view)) throw new Error('Invalid page');
+  if (!q || !['project-groups', 'overview', 'projects', 'conversations', 'statistics', 'settings', 'detail', 'pricing'].includes(q.view)) throw new Error('Invalid page');
+  if (q.view === 'statistics') {
+    return { view: q.view, year: q.year, ...annualRecapRange(q.year, now),
+      unknownProject: typeof q.unknownProject === 'string' ? q.unknownProject : 'No project',
+      projectGroups: normalizeProjectGroups(q.projectGroups || []) };
+  }
   if (['id','node','model','projectFilter'].some(key=>q[key]!=null && typeof q[key]!=='string') || (q.folders!=null && (!Array.isArray(q.folders) || q.folders.some(value=>typeof value!=='string')))) throw new Error('Invalid filters');
   if (q.pricingCompact != null && typeof q.pricingCompact !== 'boolean') throw new Error('Invalid pricing report');
   const start = q.start == null ? -Infinity : Date.parse(q.start);
@@ -93,7 +99,13 @@ const normalized = (v, locale) => String(v || '').normalize('NFD').replace(/\p{D
 // Consume bounded database batches. Only summaries survive between batches;
 // individual calls and turns are returned solely for explicit detail/report requests.
 export function createPageData(metadata, query, now = new Date()) {
-  const q = parsePageQuery(query);
+  const q = parsePageQuery(query, now);
+  if (q.view === 'statistics') {
+    const recap = createAnnualRecap(q.year, q, q.unknownProject, q.projectGroups);
+    const data = pageMetadata(metadata);
+    return { query: q, weekly: null, add: recap.add, addWeekly() {},
+      finish: () => ({ ...data, pageData: { view: q.view, recap: recap.finish() } }) };
+  }
   const summaryCache = new Map();
   const summarizeCalls = (calls, report = null) => summarize(calls, q.pricing, summaryCache, report);
   const data = pageMetadata(metadata);

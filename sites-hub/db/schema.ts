@@ -92,6 +92,11 @@ export const preferences = sqliteTable("dashboard_preferences", {
   theme: text("theme").notNull(),
 });
 
+export const annualRecapViews = sqliteTable("dashboard_annual_recap_views", {
+  ownerId: text("owner_id").notNull(),
+  year: integer("year").notNull(),
+}, table => [primaryKey({ columns: [table.ownerId, table.year] })]);
+
 export const rollupDays = sqliteTable('usage_rollup_days', {
   nodeId: text('node_id').notNull(), sessionId: text('session_id').notNull(), dayMs: real('day_ms').notNull(),
   dirty: integer('dirty').notNull().default(1), signature: text('signature').notNull().default(''),

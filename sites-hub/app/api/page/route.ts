@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     let parsed;
     try { parsed=JSON.parse(raw); } catch { return json({error:'Filtres invalides.'},400); }
     const useCurrentObservations = ['overview', 'projects'].includes(parsed?.view);
-    const metadata = await quotaMetadataForOwner(owner, parsed?.view === 'overview' && Date.parse(parsed.start) === 0, false, useCurrentObservations);
+    const metadata = await quotaMetadataForOwner(owner, parsed?.view === 'statistics' || (parsed?.view === 'overview' && Date.parse(parsed.start) === 0), false, useCurrentObservations);
     let builder;
     try { builder = createPageData(metadata, raw); } catch { return json({error:'Filtres invalides.'},400); }
     if (builder.query.view === 'project-groups') {
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
       return Response.json(builder.finish(), { headers: { 'Cache-Control': 'private, no-store' } });
     }
     const q = builder.query;
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, metadata.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null])));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, metadata.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null, q.view === 'statistics' ? q.end : null])));
     const etag = `"${Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,'0')).join('')}"`;
     const headers = {ETag:etag, 'Cache-Control':'private, no-cache', Vary:'Cookie, OAI-Authenticated-User-Id'};
     const unchanged = matchesQuotaEtag(request.headers.get('if-none-match'),etag);
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     if(q.view !== 'settings') {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{
         builder.add({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id,nodeAlias:nodes.get(row.node_id)?.alias});
-      },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),includeTurns:!q.pricingCompact,buckets:q.buckets,prepareCache:false});
+      },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),includeTurns:!q.pricingCompact && q.view !== 'statistics',buckets:q.buckets,prepareCache:false});
       if (builder.weekly) await readSessionSlices(db(),owner,new Date(builder.weekly.scanFrom).toISOString(),new Date(builder.weekly.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
         builder.addWeekly({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
       },false,{aggregate:true,callTimes:true,prepareCache:false});

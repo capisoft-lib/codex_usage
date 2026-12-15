@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { ADDITIONAL_I18N, LOCALE_TAGS, THEME_I18N, TIME_FORMAT_I18N, GROUP_I18N, MIGRATION_I18N, QUOTA_CHANGE_I18N, CREDIT_BALANCE_I18N, PROJECT_QUOTA_I18N, resolveLanguage } from "../public/translations.js";
 import { PRICING_I18N } from "../public/pricing-ui.js";
 import { FORECAST_GOALS_I18N } from "../public/forecast-goals.js";
+import { RECAP_I18N } from "../public/annual-recap-ui.js";
 
 const expectedLanguages = ["fr", "en", "de", "es", "it", "pt", "ja", "ru", "zh"];
 const dynamicKeys = [
@@ -62,21 +63,31 @@ test("fully translates every label used by the runtime", async () => {
     readFile(new URL("../public/index.html", import.meta.url), "utf8"),
     readFile(new URL("../public/forecast-goals.js", import.meta.url), "utf8"),
   ]);
-  const requiredKeys = [...new Set([...messageKeysIn(app), ...attributeKeysIn(html), ...messageKeysIn(goalsSource), ...Object.keys(FORECAST_GOALS_I18N.en), ...Object.keys(CREDIT_BALANCE_I18N.en), ...dynamicKeys])].sort();
+  const requiredKeys = [...new Set([...messageKeysIn(app), ...attributeKeysIn(html), ...messageKeysIn(goalsSource), ...Object.keys(FORECAST_GOALS_I18N.en), ...Object.keys(CREDIT_BALANCE_I18N.en), ...Object.keys(RECAP_I18N.en), ...dynamicKeys])].sort();
   const englishBody = app.match(/\r?\n  en: \{([\s\S]*?)\r?\n  \},\r?\n  de:/)?.[1];
   assert.ok(englishBody, "English reference catalogue not found");
   const settingsBody = app.match(/const PROJECT_SETTINGS_I18N = (\{[\s\S]*?\r?\n\});/)?.[1];
   assert.ok(settingsBody, "Project settings catalogue not found");
   const settings = vm.runInNewContext(`(${settingsBody})`);
   for (const language of expectedLanguages) assert.ok(settings[language] && PROJECT_QUOTA_I18N[language], `${language} needs project translations`);
-  const english = { ...vm.runInNewContext(`({${englishBody}\n})`), ...PRICING_I18N.en, ...THEME_I18N.en, ...TIME_FORMAT_I18N.en, ...MIGRATION_I18N.en, ...QUOTA_CHANGE_I18N.en, ...GROUP_I18N.en, ...settings.en, ...FORECAST_GOALS_I18N.en, ...CREDIT_BALANCE_I18N.en, ...PROJECT_QUOTA_I18N.en };
+  const english = { ...vm.runInNewContext(`({${englishBody}\n})`), ...PRICING_I18N.en, ...THEME_I18N.en, ...TIME_FORMAT_I18N.en, ...MIGRATION_I18N.en, ...QUOTA_CHANGE_I18N.en, ...GROUP_I18N.en, ...settings.en, ...FORECAST_GOALS_I18N.en, ...CREDIT_BALANCE_I18N.en, ...PROJECT_QUOTA_I18N.en, ...RECAP_I18N.en };
 
   for (const [language, baseMessages] of Object.entries(ADDITIONAL_I18N)) {
-    const messages = { ...baseMessages, ...PRICING_I18N[language], ...THEME_I18N[language], ...TIME_FORMAT_I18N[language], ...MIGRATION_I18N[language], ...QUOTA_CHANGE_I18N[language], ...GROUP_I18N[language], ...settings[language], ...FORECAST_GOALS_I18N[language], ...CREDIT_BALANCE_I18N[language], ...PROJECT_QUOTA_I18N[language] };
+    const messages = { ...baseMessages, ...PRICING_I18N[language], ...THEME_I18N[language], ...TIME_FORMAT_I18N[language], ...MIGRATION_I18N[language], ...QUOTA_CHANGE_I18N[language], ...GROUP_I18N[language], ...settings[language], ...FORECAST_GOALS_I18N[language], ...CREDIT_BALANCE_I18N[language], ...PROJECT_QUOTA_I18N[language], ...RECAP_I18N[language] };
     const missing = requiredKeys.filter((key) => !Object.hasOwn(messages, key));
     assert.deepEqual(missing, [], `${language} is missing runtime translations`);
     for (const key of requiredKeys) {
       assert.deepEqual(placeholdersIn(messages[key]), placeholdersIn(english[key]), `${language}.${key} must preserve placeholders`);
+    }
+  }
+});
+
+test("translates recap controls and preserves message placeholders in all nine languages", () => {
+  for (const language of expectedLanguages) {
+    assert.deepEqual(Object.keys(RECAP_I18N[language]), Object.keys(RECAP_I18N.en));
+    for (const [key, value] of Object.entries(RECAP_I18N.en)) {
+      assert.ok(RECAP_I18N[language][key]);
+      assert.deepEqual(placeholdersIn(RECAP_I18N[language][key]), placeholdersIn(value), `${language}.${key}`);
     }
   }
 });

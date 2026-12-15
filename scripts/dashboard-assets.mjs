@@ -1,4 +1,7 @@
 export const DASHBOARD_ASSETS = Object.freeze([
+  "annual-recap-data.js",
+  "annual-recap-ui.js",
+  "annual-recap.css",
   "api-pricing.js",
   "app.js",
   "conversation-title.js",

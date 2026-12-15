@@ -11,6 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <script src="./themes.js"></script>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./annual-recap.css">
   <script src="./theme-sync.js" defer></script>
 </head>
 <body data-page="overview">
@@ -31,6 +32,10 @@
       <a class="sidenav-link" href="#conversations" data-nav-section="conversations">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v9H8l-3 3V6z"/></svg>
         <span data-i18n="nav.conversations">Conversations</span>
+      </a>
+      <a class="sidenav-link" href="#statistics" data-nav-section="statistics">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 15V9m5 6V5m5 10V7"/></svg>
+        <span data-i18n="nav.statistics">Statistiques</span>
       </a>
     </nav>
     <div class="sidenav-status">
@@ -244,6 +249,9 @@
         </section>
       </section>
 
+      <section class="page" data-page="statistics" hidden>
+        <div id="annualRecap" class="annual-recap"></div>
+      </section>
       <section class="page" data-page="settings" hidden>
         <div class="settings-layout">
           <article class="panel settings-card"><div class="settings-body"><a class="primary-button settings-link" href="#project-groups" data-i18n="groups.title">Regroupements de projets</a></div></article>
@@ -378,6 +386,10 @@
     <a class="sidenav-link" href="#conversations" data-nav-section="conversations">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v9H8l-3 3V6z"/></svg>
       <span data-i18n="nav.conversations">Conversations</span>
+    </a>
+    <a class="sidenav-link" href="#statistics" data-nav-section="statistics" aria-label="Statistiques" data-i18n-aria="nav.statistics">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 15V9m5 6V5m5 10V7"/></svg>
+      <span data-i18n="nav.statisticsShort">Stats</span>
     </a>
   </nav>
 

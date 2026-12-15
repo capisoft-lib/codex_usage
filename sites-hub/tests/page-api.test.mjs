@@ -13,7 +13,7 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
   globalThis[globalsKey] = { prepare(sql) {
     if (sql.includes("AS snapshot_json")) sessionQueries++;
     const statement = database.prepare(sql);
-    return { bind(...values) { return {
+    return { run: async () => ({meta:statement.run()}), bind(...values) { return {
       first: async () => statement.get(...values),
       run: async () => ({meta:statement.run(...values)}),
       all: async () => { const results=statement.all(...values); if(sql.includes("AS snapshot_json")) { materializedRows+=results.length; onSessionRead(); } return {results}; },
@@ -115,6 +115,36 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.equal(allData.pageData.matched,1002);
     assert.deepEqual(allData.pageData.projectQuota,data.pageData.projectQuota);
     onSessionRead = () => {};
+    const year = new Date(now).getUTCFullYear();
+    const recapResponse = await route.GET(request({view:"statistics", year}));
+    assert.equal(recapResponse.status, 200);
+    const recapData = await recapResponse.json();
+    assert.deepEqual(recapData.sessions, []);
+    assert.equal(recapData.pageData.recap.calls, 501);
+    assert.equal(recapData.pageData.recap.conversations, 501);
+    assert.deepEqual(recapData.pageData.recap.projects.map(project => project.calls), [300, 201]);
+    assert.ok(!JSON.stringify(recapData).includes("never-return-this-title"));
+    const otherRecap = await route.GET(request({view:"statistics", year}, {"oai-authenticated-user-id":"other"}));
+    assert.equal((await otherRecap.json()).pageData.recap.calls, 1);
+
+    const recapState = await load("../app/api/statistics/seen/route.ts", prefix + `
+      import { annualRecapRange } from ${JSON.stringify(new URL("../../public/annual-recap-data.js", import.meta.url).href)};
+      import { requireViewer } from ${JSON.stringify(new URL("../lib/auth.ts", import.meta.url).href)};
+      import { json } from ${JSON.stringify(new URL("../lib/mesh.ts", import.meta.url).href)};
+    `);
+    const stateUrl = `http://localhost/api/statistics/seen?year=${year}`;
+    const stateRequest = (owner, method = "GET", origin = "http://localhost") => new Request(stateUrl, {
+      method, headers: { origin, "oai-authenticated-user-id": owner, "oai-authenticated-user-email": "viewer@example.test" },
+    });
+    assert.equal((await recapState.GET(new Request(stateUrl))).status, 401);
+    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: false });
+    assert.equal((await recapState.PUT(stateRequest("owner", "PUT", "https://other.example"))).status, 403);
+    assert.deepEqual(await (await recapState.PUT(stateRequest("owner", "PUT"))).json(), { seen: true });
+    assert.equal((await recapState.PUT(stateRequest("owner", "PUT"))).status, 200);
+    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: true });
+    assert.deepEqual(await (await recapState.GET(stateRequest("other"))).json(), { seen: false });
+    assert.equal(database.prepare("SELECT count(*) AS count FROM dashboard_annual_recap_views").get().count, 1);
+
     // Date bounds must track edits and new snapshots, including malformed dates.
     database.prepare("UPDATE mesh_sessions SET snapshot_json=? WHERE node_id='a' AND session_id='0001'").run(JSON.stringify({calls:[{...value,timestamp:'2020-01-01'}, {...value,timestamp:'invalid'}]}));
     const indexed=database.prepare("SELECT first_call_day,last_call_day,invalid_call_dates FROM mesh_sessions WHERE node_id='a' AND session_id='0001'").get();
