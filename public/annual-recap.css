@@ -83,6 +83,8 @@ body[data-page="statistics"] .periods { display: none; }
 .recap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
 .recap-share .recap-card-actions { margin-block-start: 28px; }
 .recap-card-actions .recap-button { margin-top: 0; }
+.recap-share-buttons { display: flex; gap: 4px; }
+.recap-share-options { min-width: 44px; }
 .recap-details-button:not(.has-count)::after { content: "+"; margin-inline-start: .6em; }
 .recap-details-button[aria-expanded="true"]:not(.has-count)::after { content: "−"; }
 .recap-count { margin-inline-start: .5em; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 15%, transparent); font-variant-numeric: tabular-nums; }

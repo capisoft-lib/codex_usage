@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v27-offline`;
+const CACHE_NAME = `${CACHE_PREFIX}v28-offline`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",
@@ -40,6 +40,9 @@ const SHELL_ASSETS = [
   "./translations.js",
   "./usage-pricing.js",
   "./visualization.js",
+  "./web-share-polyfill.js",
+  "./web-share-polyfill-style.js",
+  "./web-share-polyfill-LICENSE.txt",
 ].map((asset) => new URL(asset, self.location).toString());
 
 const NAVIGATION_ASSETS = new Map([

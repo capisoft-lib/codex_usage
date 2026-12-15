@@ -1,3 +1,6 @@
+// Vendored from web-share-polyfill 0.2.0. Use its module API without patching navigator.
+import { canShare, nativeShare, share } from "./web-share-polyfill.js";
+
 const terms = [
   "nav.statistics", "recap.year", "recap.title", "recap.coverage", "recap.empty", "recap.activity",
   "recap.models", "recap.peak", "recap.summary", "recap.activityTitle", "recap.activeDays", "recap.streak",
@@ -142,6 +145,11 @@ const nativeShareFeedback = {
   ru: ["Выберите приложение в системном меню «Поделиться».", "Системная отправка не завершилась. Скачайте изображение и прикрепите его в приложении."],
   zh: ["请在设备的分享菜单中选择应用。", "系统分享未完成。请下载图片，再从应用中添加。"],
 };
+const shareOptionsLabels = {
+  fr: "Options de partage", en: "Sharing options", de: "Freigabeoptionen",
+  es: "Opciones para compartir", it: "Opzioni di condivisione", pt: "Opções de partilha",
+  ja: "共有オプション", ru: "Варианты отправки", zh: "分享选项",
+};
 export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([language, labels]) => [
   language, {
     ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])),
@@ -150,6 +158,7 @@ export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([lang
     ...Object.fromEntries(socialShareTerms.map((key, i) => [key, socialShareMessages[language][i]])),
     "recap.shareWaiting": nativeShareFeedback[language][0],
     "recap.shareIncomplete": nativeShareFeedback[language][1],
+    "recap.shareOptions": shareOptionsLabels[language],
     "recap.reset": resetLabels[language][0],
     "recap.resetDone": resetLabels[language][1],
     "nav.statisticsShort": shortNav[language],
@@ -229,6 +238,23 @@ function openSocialDestination(href) {
   return true;
 }
 
+function canShareRecapImage(data) {
+  return Boolean(data && nativeShare && canShare(data));
+}
+
+async function shareRecapImage(data, openOptions) {
+  if (canShareRecapImage(data)) {
+    try {
+      await share(data);
+      return;
+    } catch {
+      openOptions(data, "recap.shareIncomplete");
+      return;
+    }
+  }
+  openOptions(data);
+}
+
 function createShareDialog(dialog, t) {
   const native = dialog.querySelector('[data-share-action="native"]');
   const copy = dialog.querySelector('[data-share-action="copy"]');
@@ -270,7 +296,7 @@ function createShareDialog(dialog, t) {
       if (action === "native") {
         // Some apps pick text and discard the image when the payload mixes types.
         report("recap.shareWaiting");
-        await navigator.share(session.shareData);
+        await share(session.shareData);
         report("");
         return;
       }
@@ -301,19 +327,17 @@ function createShareDialog(dialog, t) {
     }
   });
 
-  return (card, chapter) => {
+  return (shareData, notice) => {
     if (dialog.open) return;
-    let image;
-    try { image = createShareImage(card, chapter); } catch { /* Leave a clear error in the share dialog. */ }
+    const image = shareData?.files[0];
     const canCopy = Boolean(image && typeof ClipboardItem === "function" && navigator.clipboard?.write);
-    const shareData = image ? { files: [image] } : null;
     current = { image, shareData, canCopy, pending: new Set() };
-    native.hidden = !(shareData && navigator.share && navigator.canShare?.(shareData));
+    native.hidden = !canShareRecapImage(shareData);
     copy.disabled = !canCopy;
     download.disabled = !image;
     for (const button of socials) button.disabled = !image;
     continueLink.hidden = true;
-    feedback.textContent = image ? "" : t("recap.shareError");
+    feedback.textContent = notice ? t(notice) : image ? "" : t("recap.shareError");
     dialog.showModal();
   };
 }
@@ -321,6 +345,8 @@ function createShareDialog(dialog, t) {
 let openShareDialog;
 
 export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null, onReset = null, controls = null }) {
+  const preferSystemShare = Boolean(navigator.userAgentData?.mobile || matchMedia("(hover: none) and (pointer: coarse)").matches);
+  let sharing = false;
   let input;
   let chapter = 0;
   let shown;
@@ -384,9 +410,20 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       root.querySelector('[data-recap-action="detail"]').focus();
       return;
     }
-    if (action === "share") {
+    if (action === "share" || action === "share-options") {
+      const direct = action === "share" && preferSystemShare;
+      if (direct && sharing) return;
       openShareDialog ??= createShareDialog(document.querySelector("#annualRecapShareDialog"), t);
-      openShareDialog(shareCard, chapter);
+      let data;
+      try {
+        data = { files: [createShareImage(shareCard, chapter)] };
+      } catch { /* The options menu can display the export error. */ }
+      if (!direct) {
+        openShareDialog(data);
+        return;
+      }
+      sharing = true;
+      shareRecapImage(data, openShareDialog).finally(() => { sharing = false; });
       return;
     }
     render();
@@ -564,7 +601,10 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
         <div class="recap-graphic">${graphic}<div class="recap-card-actions">
           <button class="recap-button recap-details-button${count ? " has-count" : ""}" type="button" data-recap-action="detail"
             aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}${count}</button>
-          <button class="recap-button" type="button" data-recap-action="share" aria-haspopup="dialog">${e(t("recap.share"))}</button>
+          <div class="recap-share-buttons">
+            <button class="recap-button" type="button" data-recap-action="share" aria-haspopup="dialog">${e(t("recap.share"))}</button>
+            ${preferSystemShare ? `<button class="recap-button recap-share-options" type="button" data-recap-action="share-options" aria-haspopup="dialog" aria-label="${e(t("recap.shareOptions"))}">…</button>` : ""}
+          </div>
         </div></div>
         <section class="recap-detail" id="${detailId}"${detailOpen ? "" : " hidden"}><h4>${e(t(detailTitle))}</h4>${detail}
           <button class="recap-button" type="button" data-recap-action="close-detail">${e(t("action.close"))}</button></section>

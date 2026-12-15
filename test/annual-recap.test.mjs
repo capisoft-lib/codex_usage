@@ -54,12 +54,13 @@ test("date slices contribute to the same conversation without dropping calls", (
 
 function openTestShareDialog({ share, canShare = () => true, downloadShareImage }) {
   const source = readFileSync(new URL("../public/annual-recap-ui.js", import.meta.url), "utf8");
-  const dialogCode = source.slice(source.indexOf("function createShareDialog("), source.indexOf("let openShareDialog;"));
+  const dialogCode = source.slice(source.indexOf("function canShareRecapImage("), source.indexOf("let openShareDialog;"));
   const image = new File(["test image"], "codex-2026-activity.png", { type: "image/png" });
-  const createDialog = runInNewContext(`${dialogCode}\ncreateShareDialog`, {
-    createShareImage: () => image,
+  const { createShareDialog, shareRecapImage } = runInNewContext(`${dialogCode}\n({ createShareDialog, shareRecapImage })`, {
+    canShare,
+    nativeShare: share,
+    share,
     downloadShareImage,
-    navigator: { canShare, share },
   });
   const events = new Map();
   const feedback = {};
@@ -70,22 +71,22 @@ function openTestShareDialog({ share, canShare = () => true, downloadShareImage 
     showModal() { this.open = true; },
     close() { this.open = false; },
   };
-  const show = createDialog(dialog, key => key);
-  const open = () => show({ title: "My recap" }, 0);
+  const show = createShareDialog(dialog, key => key);
+  const data = { files: [image] };
   const click = shareAction => events.get("click")({
     target: { closest: () => ({ dataset: { shareAction } }) },
   });
-  open();
-  return { dialog, image, feedback, open, click };
+  return { dialog, image, feedback, open: () => show(data), click, shareDirect: () => shareRecapImage(data, show) };
 }
 
 test("native recap sharing sends the PNG without a text alternative", async () => {
   let checked;
   let shared;
-  const { click, image } = openTestShareDialog({
+  const { open, click, image } = openTestShareDialog({
     canShare: data => { checked = data; return true; },
     share: async data => { shared = data; },
   });
+  open();
   await click("native");
   assert.equal(checked, shared);
   assert.deepEqual(Object.keys(shared), ["files"]);
@@ -95,10 +96,11 @@ test("native recap sharing sends the PNG without a text alternative", async () =
 test("a pending native share leaves PNG download available", async () => {
   let downloaded;
   const share = Promise.withResolvers();
-  const { click, dialog, feedback, image } = openTestShareDialog({
+  const { open, click, dialog, feedback, image } = openTestShareDialog({
     share: () => share.promise,
     downloadShareImage: file => { downloaded = file; },
   });
+  open();
   const pending = click("native");
   assert.equal(feedback.textContent, "recap.shareWaiting");
   await click("download");
@@ -110,10 +112,32 @@ test("a pending native share leaves PNG download available", async () => {
 });
 
 test("a rejected native share shows the PNG fallback in the open menu", async () => {
-  const { click, dialog, feedback } = openTestShareDialog({
+  const { open, click, dialog, feedback } = openTestShareDialog({
     share: async () => { throw new DOMException("Share failed", "AbortError"); },
   });
+  open();
   await click("native");
+  assert.equal(dialog.open, true);
+  assert.equal(feedback.textContent, "recap.shareIncomplete");
+});
+
+test("direct mobile sharing passes the PNG immediately without opening the website menu", async () => {
+  let shared;
+  const { shareDirect, dialog, image } = openTestShareDialog({
+    share: async data => { shared = data; },
+  });
+  const pending = shareDirect();
+  assert.equal(shared.files[0], image);
+  assert.deepEqual(Object.keys(shared), ["files"]);
+  await pending;
+  assert.ok(!dialog.open);
+});
+
+test("direct mobile sharing opens the options menu when system sharing fails", async () => {
+  const { shareDirect, dialog, feedback } = openTestShareDialog({
+    share: async () => { throw new DOMException("Share failed", "AbortError"); },
+  });
+  await shareDirect();
   assert.equal(dialog.open, true);
   assert.equal(feedback.textContent, "recap.shareIncomplete");
 });

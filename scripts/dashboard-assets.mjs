@@ -39,4 +39,7 @@ export const DASHBOARD_ASSETS = Object.freeze([
   "translations.js",
   "usage-pricing.js",
   "visualization.js",
+  "web-share-polyfill.js",
+  "web-share-polyfill-style.js",
+  "web-share-polyfill-LICENSE.txt",
 ]);
