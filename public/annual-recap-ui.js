@@ -119,11 +119,24 @@ const shareMessages = {
   ru: ["Поделиться через приложение…", "Копировать изображение", "Изображение скопировано.", "Не удалось выполнить действие."],
   zh: ["通过应用分享…", "复制图片", "已复制图片。", "无法完成此操作。"],
 };
+const socialShareTerms = ["recap.sharePaste", "recap.shareAttach", "recap.shareOpenNetwork"];
+const socialShareMessages = {
+  fr: ["Image copiée. Colle-la dans ton message ou ta publication.", "Télécharge l’image puis ajoute-la à ton message ou à ta publication.", "Ouvrir {network}"],
+  en: ["Image copied. Paste it into your message or post.", "Download the image, then attach it to your message or post.", "Open {network}"],
+  de: ["Bild kopiert. Füge es in deine Nachricht oder deinen Beitrag ein.", "Lade das Bild herunter und hänge es an deine Nachricht oder deinen Beitrag an.", "{network} öffnen"],
+  es: ["Imagen copiada. Pégala en tu mensaje o publicación.", "Descarga la imagen y adjúntala a tu mensaje o publicación.", "Abrir {network}"],
+  it: ["Immagine copiata. Incollala nel messaggio o nel post.", "Scarica l’immagine e allegala al messaggio o al post.", "Apri {network}"],
+  pt: ["Imagem copiada. Cola-a na tua mensagem ou publicação.", "Descarrega a imagem e anexa-a à tua mensagem ou publicação.", "Abrir {network}"],
+  ja: ["画像をコピーしました。メッセージや投稿に貼り付けてください。", "画像をダウンロードし、メッセージや投稿に添付してください。", "{network}を開く"],
+  ru: ["Изображение скопировано. Вставьте его в сообщение или публикацию.", "Скачайте изображение и прикрепите его к сообщению или публикации.", "Открыть {network}"],
+  zh: ["已复制图片。请粘贴到消息或帖子中。", "请下载图片，再添加到消息或帖子中。", "打开 {network}"],
+};
 export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([language, labels]) => [
   language, {
     ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])),
     ...Object.fromEntries(introTerms.map((key, i) => [key, introMessages[language][i]])),
     ...Object.fromEntries(shareTerms.map((key, i) => [key, shareMessages[language][i]])),
+    ...Object.fromEntries(socialShareTerms.map((key, i) => [key, socialShareMessages[language][i]])),
     "recap.reset": resetLabels[language][0],
     "recap.resetDone": resetLabels[language][1],
     "nav.statisticsShort": shortNav[language],
@@ -191,27 +204,66 @@ function downloadShareImage(image) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function copyShareImage(image) {
+  return navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
+}
+
+function openSocialDestination(href) {
+  const popup = window.open("about:blank", "_blank");
+  if (!popup) return false;
+  popup.opener = null;
+  popup.location.replace(href);
+  return true;
+}
+
 function createShareDialog(dialog, t) {
   const native = dialog.querySelector('[data-share-action="native"]');
   const copy = dialog.querySelector('[data-share-action="copy"]');
   const download = dialog.querySelector('[data-share-action="download"]');
   const feedback = dialog.querySelector('[role="status"]');
+  const continueLink = dialog.querySelector('[data-share-continue]');
+  const socials = dialog.querySelectorAll('button[data-share-social]');
+  const destinations = {
+    whatsapp: () => `https://wa.me/?text=${encodeURIComponent(t("recap.title"))}`,
+    linkedin: () => "https://www.linkedin.com/feed/?shareActive=true",
+    x: () => "https://x.com/intent/tweet",
+  };
   let current;
 
   dialog.addEventListener("close", () => { if (!dialog.open) current = null; });
   dialog.addEventListener("click", async event => {
-    const action = event.target.closest("button[data-share-action]")?.dataset.shareAction;
-    if (!action || !current?.image || current.busy) return;
+    const button = event.target.closest("button[data-share-action], button[data-share-social]");
+    if (!button || !current?.image || current.busy) return;
+    const { shareAction: action, shareSocial: social } = button.dataset;
     const session = current;
     session.busy = true;
-    feedback.textContent = "";
+    if (action !== "download" || continueLink.hidden) feedback.textContent = "";
     try {
+      if (social) {
+        continueLink.hidden = true;
+        const href = destinations[social]();
+        let copied = false;
+        if (session.canCopy) {
+          try {
+            await copyShareImage(session.image);
+            copied = true;
+          } catch { /* The PNG download remains available. */ }
+        }
+        if (current !== session || !dialog.open) return;
+        feedback.textContent = t(copied ? "recap.sharePaste" : "recap.shareAttach");
+        if (!copied || !openSocialDestination(href)) {
+          continueLink.href = href;
+          continueLink.textContent = t("recap.shareOpenNetwork", { network: button.textContent.trim() });
+          continueLink.hidden = false;
+        }
+        return;
+      }
       if (action === "native") await navigator.share({ files: [session.image], title: session.title });
-      if (action === "copy") await navigator.clipboard.write([new ClipboardItem({ "image/png": session.image })]);
+      if (action === "copy") await copyShareImage(session.image);
       if (action === "download") downloadShareImage(session.image);
       if (current !== session || !dialog.open) return;
       if (action === "copy") feedback.textContent = t("recap.shareCopied");
-      else dialog.close();
+      else if (action !== "download" || continueLink.hidden) dialog.close();
     } catch (error) {
       if (current === session && dialog.open && error.name !== "AbortError") feedback.textContent = t("recap.shareError");
     } finally {
@@ -223,10 +275,13 @@ function createShareDialog(dialog, t) {
     if (dialog.open) return;
     let image;
     try { image = createShareImage(card, chapter); } catch { /* Leave a clear error in the share dialog. */ }
-    current = { image, title: card.title };
+    const canCopy = Boolean(image && typeof ClipboardItem === "function" && navigator.clipboard?.write);
+    current = { image, title: card.title, canCopy };
     native.hidden = !(image && navigator.share && navigator.canShare?.({ files: [image] }));
-    copy.hidden = !(image && typeof ClipboardItem === "function" && navigator.clipboard?.write);
+    copy.disabled = !canCopy;
     download.disabled = !image;
+    for (const button of socials) button.disabled = !image;
+    continueLink.hidden = true;
     feedback.textContent = image ? "" : t("recap.shareError");
     dialog.showModal();
   };

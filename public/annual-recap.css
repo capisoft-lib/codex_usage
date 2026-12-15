@@ -142,11 +142,14 @@ body:has(.recap-dialog[open]) { overflow: hidden; }
 }
 .recap-share-dialog h2 { margin: 0 42px 18px 0; font-size: 22px; }
 .recap-share-dialog::backdrop { background: rgb(5 8 6 / 55%); backdrop-filter: none; }
+.recap-share-socials { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 14px; }
+.recap-share-socials .recap-button { flex: 1 1 5rem; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .recap-share-actions { display: grid; gap: 8px; }
 .recap-share-actions .recap-button { text-align: start; }
 .recap-share-actions [hidden] { display: none; }
 .recap-share-status { margin: 0; color: var(--muted); font-size: 14px; }
 .recap-share-status:not(:empty) { margin-block-start: 10px; }
+.recap-share-continue:not([hidden]) { display: inline-flex; align-items: center; min-height: 36px; color: var(--accent); }
 .recap-dialog-body { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .recap-dialog-layout:has(.recap-intro:not([hidden])) {
   background: radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--accent) 15%, var(--surface)), var(--surface) 68%);
