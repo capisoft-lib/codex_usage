@@ -308,7 +308,7 @@ main {
 }
 .site-footer {
   width: min(1440px, calc(100% - clamp(24px, 5vw, 64px)));
-  margin: 0 auto 28px;
+  margin: auto auto 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -561,7 +561,7 @@ h1 { margin: 0; }
 body[data-page="quota"] .page { width: 100%; min-width: 0; gap: 12px; }
 body[data-page="quota"] .page > * { min-width: 0; }
 body[data-page="quota"] main { padding: 16px 0 20px; }
-body[data-page="quota"] .site-footer { margin: 0 auto 16px; }
+body[data-page="quota"] .site-footer { margin-bottom: 16px; }
 body[data-page="quota"] .activity-panel .panel-heading { min-height: 52px; padding: 10px 16px; }
 body[data-page="quota"] .cost-chart {
   --chart-pad-top: 14px;
@@ -1201,7 +1201,7 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
 }
 
 @media (max-width: 1060px) {
-  body { flex-direction: column; }
+  body { min-height: 100dvh; flex-direction: column; }
   .sidenav { display: none; }
   .bottom-nav {
     position: fixed;
@@ -1267,7 +1267,7 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
   .project-breakdown { grid-template-columns: repeat(2, 1fr); }
   .topbar { grid-template-columns: auto 1fr auto; gap: 10px; }
   .data-mode-switch { justify-self: end; }
-  .app { padding-bottom: 76px; }
+  .app { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   main { padding-bottom: 24px; }
   .toast { bottom: 84px; }
   .pwa-install-toast { right: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); width: calc(100vw - 24px); }
