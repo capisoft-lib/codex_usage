@@ -26,6 +26,8 @@ export const DASHBOARD_ASSETS = Object.freeze([
   "pricing-ui.js",
   "quota-forecast.js",
   "forecast-goals.js",
+  "html-to-image.js",
+  "html-to-image-LICENSE.txt",
   "reset-deadlines.js",
   "quota-display.js",
   "quota-data.js",

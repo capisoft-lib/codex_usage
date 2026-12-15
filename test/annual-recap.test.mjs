@@ -52,7 +52,7 @@ test("date slices contribute to the same conversation without dropping calls", (
   assert.equal(recap.months[9].calls, 2);
 });
 
-function openTestShareDialog({ share, canShare = () => true, downloadShareImage, mobile = false, copyShareImage }) {
+function openTestShareDialog({ share, canShare = () => true, downloadShareImage, copyShareImage }) {
   const source = readFileSync(new URL("../public/annual-recap-ui.js", import.meta.url), "utf8");
   const dialogCode = source.slice(source.indexOf("function canShareRecapImage("), source.indexOf("let openShareDialog;"));
   const image = new File(["test image"], "codex-2026-activity.png", { type: "image/png" });
@@ -63,109 +63,74 @@ function openTestShareDialog({ share, canShare = () => true, downloadShareImage,
     downloadShareImage,
     copyShareImage,
     ClipboardItem: class {},
-    navigator: { userAgentData: { mobile }, clipboard: { write() {} } },
-    matchMedia: () => ({ matches: false }),
+    navigator: { clipboard: { write() {} } },
   });
-  const events = new Map();
   const feedback = {};
-  const socials = {};
-  const elements = { '[role="status"]': feedback, ".recap-share-socials": socials };
+  const button = () => ({
+    addEventListener(name, callback) { this[name] = callback; },
+  });
+  const copy = button();
+  const download = button();
+  const elements = {
+    '[role="status"]': feedback,
+    '[data-share-action="copy"]': copy,
+    '[data-share-action="download"]': download,
+  };
   const dialog = {
-    querySelector: selector => elements[selector] ?? {},
-    addEventListener: (name, callback) => events.set(name, callback),
+    open: false,
+    querySelector: selector => elements[selector],
     showModal() { this.open = true; },
     close() { this.open = false; },
   };
   const show = createShareDialog(dialog, key => key);
   const data = { files: [image] };
-  const click = shareAction => events.get("click")({
-    target: { closest: () => ({ dataset: { shareAction } }) },
-  });
-  const clickSocial = shareSocial => events.get("click")({
-    target: { closest: () => ({ dataset: { shareSocial } }) },
-    preventDefault: () => assert.fail("A social link must be able to open while the copy is pending"),
-  });
-  return { dialog, image, feedback, socials, open: () => show(data), click, clickSocial, shareDirect: () => shareRecapImage(data, show) };
+  return { dialog, image, feedback, copy, download, shareDirect: () => shareRecapImage(data, show) };
 }
 
-test("native recap sharing sends the PNG without a text alternative", async () => {
+test("a click sends only the PNG to the system immediately without opening the fallback", async () => {
   let checked;
   let shared;
-  const { open, click, image } = openTestShareDialog({
+  const share = Promise.withResolvers();
+  const { shareDirect, dialog, image } = openTestShareDialog({
     canShare: data => { checked = data; return true; },
-    share: async data => { shared = data; },
+    share: data => { shared = data; return share.promise; },
   });
-  open();
-  await click("native");
+  const pending = shareDirect();
   assert.equal(checked, shared);
   assert.deepEqual(Object.keys(shared), ["files"]);
   assert.equal(shared.files[0], image);
-});
-
-test("a pending native share leaves PNG download available", async () => {
-  let downloaded;
-  const share = Promise.withResolvers();
-  const { open, click, dialog, feedback, image } = openTestShareDialog({
-    share: () => share.promise,
-    downloadShareImage: file => { downloaded = file; },
-  });
-  open();
-  const pending = click("native");
-  assert.equal(feedback.textContent, "recap.shareWaiting");
-  await click("download");
-  assert.equal(downloaded, image);
   assert.equal(dialog.open, false);
-  share.reject(new DOMException("Share failed", "AbortError"));
+  share.resolve();
   await pending;
-  assert.equal(feedback.textContent, "recap.shareWaiting");
+  assert.equal(dialog.open, false);
 });
 
-test("a rejected native share shows the PNG fallback in the open menu", async () => {
-  const { open, click, dialog, feedback } = openTestShareDialog({
+test("system sharing failure offers the same PNG for copying or downloading", async () => {
+  let downloaded;
+  let copied;
+  const { shareDirect, dialog, feedback, copy, download, image } = openTestShareDialog({
     share: async () => { throw new DOMException("Share failed", "AbortError"); },
-  });
-  open();
-  await click("native");
-  assert.equal(dialog.open, true);
-  assert.equal(feedback.textContent, "recap.shareIncomplete");
-});
-
-test("direct mobile sharing passes the PNG immediately without opening the website menu", async () => {
-  let shared;
-  const { shareDirect, dialog, image } = openTestShareDialog({
-    share: async data => { shared = data; },
-  });
-  const pending = shareDirect();
-  assert.equal(shared.files[0], image);
-  assert.deepEqual(Object.keys(shared), ["files"]);
-  await pending;
-  assert.ok(!dialog.open);
-});
-
-test("direct mobile sharing opens the options menu when system sharing fails", async () => {
-  const { shareDirect, dialog, feedback, socials } = openTestShareDialog({
-    mobile: true,
-    share: async () => { throw new DOMException("Share failed", "AbortError"); },
+    copyShareImage: file => { copied = file; },
+    downloadShareImage: file => { downloaded = file; },
   });
   await shareDirect();
   assert.equal(dialog.open, true);
   assert.equal(feedback.textContent, "recap.shareIncomplete");
-  assert.equal(socials.hidden, true);
+  await copy.click();
+  assert.equal(copied, image);
+  assert.equal(feedback.textContent, "recap.shareCopied");
+  download.click();
+  assert.equal(downloaded, image);
+  assert.equal(dialog.open, false);
 });
 
-test("desktop social links can open while clipboard permission is pending or denied", async () => {
-  const clipboard = Promise.withResolvers();
-  const { open, clickSocial, feedback, socials, image } = openTestShareDialog({
-    copyShareImage(file) {
-      assert.equal(file, image);
-      return clipboard.promise;
-    },
+test("a browser without file sharing opens the fallback from the same button", async () => {
+  const { shareDirect, dialog, feedback, download } = openTestShareDialog({
+    canShare: () => false,
+    share: () => assert.fail("Native sharing is unavailable"),
   });
-  open();
-  assert.equal(socials.hidden, false);
-  const opening = clickSocial("discord");
-  assert.equal(feedback.textContent, "recap.shareAttach");
-  clipboard.reject(new DOMException("Clipboard denied", "NotAllowedError"));
-  await opening;
-  assert.equal(feedback.textContent, "recap.shareAttach");
+  await shareDirect();
+  assert.equal(dialog.open, true);
+  assert.equal(feedback.textContent, "recap.shareIncomplete");
+  assert.equal(download.disabled, false);
 });

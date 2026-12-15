@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v29-offline`;
+const CACHE_NAME = `${CACHE_PREFIX}v30-offline`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",
@@ -28,6 +28,8 @@ const SHELL_ASSETS = [
   "./pricing-ui.js",
   "./quota-forecast.js",
   "./forecast-goals.js",
+  "./html-to-image.js",
+  "./html-to-image-LICENSE.txt",
   "./reset-deadlines.js",
   "./quota-display.js",
   "./quota-data.js",
