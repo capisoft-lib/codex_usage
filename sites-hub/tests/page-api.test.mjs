@@ -10,7 +10,18 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
   let sessionQueries = 0;
   let materializedRows=0;
   let onSessionRead = () => {};
-  globalThis[globalsKey] = { prepare(sql) {
+  globalThis[globalsKey] = { async batch(statements) {
+    database.exec("BEGIN");
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.all());
+      database.exec("COMMIT");
+      return results;
+    } catch (error) {
+      database.exec("ROLLBACK");
+      throw error;
+    }
+  }, prepare(sql) {
     if (sql.includes("AS snapshot_json")) sessionQueries++;
     const statement = database.prepare(sql);
     return { run: async () => ({meta:statement.run()}), bind(...values) { return {
@@ -43,10 +54,14 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     database.exec(await readFile(new URL("../drizzle/0005_wise_anthem.sql", import.meta.url), "utf8"));
     database.exec("ALTER TABLE mesh_nodes ADD last_payload_hash TEXT");
     database.exec(await readFile(new URL("../drizzle/0006_relational_usage.sql", import.meta.url), "utf8"));
+    database.exec(await readFile(new URL("../drizzle/0008_keen_the_enforcers.sql", import.meta.url), "utf8"));
+    database.exec(await readFile(new URL("../drizzle/0010_annual_recap_rollups.sql", import.meta.url), "utf8"));
     const prefix = `import { storageErrorResponse } from ${JSON.stringify(new URL("../lib/storage-health.mjs", import.meta.url).href)};\nimport { readSessionSlices, readFilters, migrateLegacySessions, StorageMigrationPending } from ${JSON.stringify(new URL("../lib/session-reader.ts", import.meta.url).href)};\nimport { normalizeQuotaPeriods, sameQuotaReset, matchesQuotaEtag } from ${JSON.stringify(new URL("../../public/quota-periods.js", import.meta.url).href)};\nconst db = () => globalThis[${JSON.stringify(globalsKey)}];\n`;
     const usage = await load("../lib/usage.ts", prefix);
     globalThis[`${globalsKey}Metadata`] = usage.quotaMetadataForOwner;
     const route = await load("../app/api/page/route.ts", prefix + `
+      import { DAY_MS } from ${JSON.stringify(new URL("../../src/storage/daily-rollups.mjs", import.meta.url).href)};
+      import { readRecapRollups } from ${JSON.stringify(new URL("../lib/annual-recap-rollups.mjs", import.meta.url).href)};
       import { PRICING_CATALOG_VERSION } from ${JSON.stringify(new URL("../../public/pricing-catalog.js", import.meta.url).href)};
       import { createPageData } from ${JSON.stringify(new URL("../../public/page-data.js", import.meta.url).href)};
       import { requireViewer } from ${JSON.stringify(new URL("../lib/auth.ts", import.meta.url).href)};
@@ -118,6 +133,7 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     const year = new Date(now).getUTCFullYear();
     const recapResponse = await route.GET(request({view:"statistics", year}));
     assert.equal(recapResponse.status, 200);
+    assert.match(recapResponse.headers.get("server-timing"), /desc="rebuilt"/);
     const recapData = await recapResponse.json();
     assert.deepEqual(recapData.sessions, []);
     assert.equal(recapData.pageData.recap.calls, 501);
@@ -125,6 +141,9 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.equal(recapData.pageData.recap.usage.inputTokens, 501000);
     assert.deepEqual(recapData.pageData.recap.projects.map(project => project.calls), [300, 201]);
     assert.ok(!JSON.stringify(recapData).includes("never-return-this-title"));
+    const warmRecap = await route.GET(request({view:"statistics", year}));
+    assert.match(warmRecap.headers.get("server-timing"), /desc="ready"/);
+    assert.deepEqual((await warmRecap.json()).pageData.recap, recapData.pageData.recap);
     const otherRecap = await route.GET(request({view:"statistics", year}, {"oai-authenticated-user-id":"other"}));
     assert.equal((await otherRecap.json()).pageData.recap.calls, 1);
 
