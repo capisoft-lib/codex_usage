@@ -8,12 +8,25 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
   const database = new DatabaseSync(":memory:");
   const globalsKey = `pageApiTest${process.pid}`;
   let sessionQueries = 0;
+  let batchCalls = 0;
   let materializedRows=0;
   let onSessionRead = () => {};
-  globalThis[globalsKey] = { prepare(sql) {
+  globalThis[globalsKey] = { async batch(statements) {
+    batchCalls++;
+    database.exec("BEGIN");
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.all());
+      database.exec("COMMIT");
+      return results;
+    } catch (error) {
+      database.exec("ROLLBACK");
+      throw error;
+    }
+  }, prepare(sql) {
     if (sql.includes("AS snapshot_json")) sessionQueries++;
     const statement = database.prepare(sql);
-    return { bind(...values) { return {
+    return { run: async () => ({meta:statement.run()}), bind(...values) { return {
       first: async () => statement.get(...values),
       run: async () => ({meta:statement.run(...values)}),
       all: async () => { const results=statement.all(...values); if(sql.includes("AS snapshot_json")) { materializedRows+=results.length; onSessionRead(); } return {results}; },
@@ -43,14 +56,20 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     database.exec(await readFile(new URL("../drizzle/0005_wise_anthem.sql", import.meta.url), "utf8"));
     database.exec("ALTER TABLE mesh_nodes ADD last_payload_hash TEXT");
     database.exec(await readFile(new URL("../drizzle/0006_relational_usage.sql", import.meta.url), "utf8"));
+    database.exec(await readFile(new URL("../drizzle/0008_keen_the_enforcers.sql", import.meta.url), "utf8"));
+    database.exec(await readFile(new URL("../drizzle/0010_annual_recap_rollups.sql", import.meta.url), "utf8"));
     const prefix = `import { storageErrorResponse } from ${JSON.stringify(new URL("../lib/storage-health.mjs", import.meta.url).href)};\nimport { readSessionSlices, readFilters, migrateLegacySessions, StorageMigrationPending } from ${JSON.stringify(new URL("../lib/session-reader.ts", import.meta.url).href)};\nimport { normalizeQuotaPeriods, sameQuotaReset, matchesQuotaEtag } from ${JSON.stringify(new URL("../../public/quota-periods.js", import.meta.url).href)};\nconst db = () => globalThis[${JSON.stringify(globalsKey)}];\n`;
     const usage = await load("../lib/usage.ts", prefix);
     globalThis[`${globalsKey}Metadata`] = usage.quotaMetadataForOwner;
+    globalThis[`${globalsKey}MetadataQuery`] = usage.quotaMetadataQuery;
     const route = await load("../app/api/page/route.ts", prefix + `
+      import { DAY_MS } from ${JSON.stringify(new URL("../../src/storage/daily-rollups.mjs", import.meta.url).href)};
+      import { readRecapRollups } from ${JSON.stringify(new URL("../lib/annual-recap-rollups.mjs", import.meta.url).href)};
       import { PRICING_CATALOG_VERSION } from ${JSON.stringify(new URL("../../public/pricing-catalog.js", import.meta.url).href)};
-      import { createPageData } from ${JSON.stringify(new URL("../../public/page-data.js", import.meta.url).href)};
+      import { createPageData, parsePageQuery } from ${JSON.stringify(new URL("../../public/page-data.js", import.meta.url).href)};
       import { requireViewer } from ${JSON.stringify(new URL("../lib/auth.ts", import.meta.url).href)};
       import { json } from ${JSON.stringify(new URL("../lib/mesh.ts", import.meta.url).href)};
+      const quotaMetadataQuery = globalThis[${JSON.stringify(`${globalsKey}MetadataQuery`)}];
       const quotaMetadataForOwner = globalThis[${JSON.stringify(`${globalsKey}Metadata`)}];\n`);
     const request = (query, headers = {}) => new Request(`http://localhost/api/page?${new URLSearchParams({query:JSON.stringify(query)})}`, {headers:{"oai-authenticated-user-id":"owner","oai-authenticated-user-email":"owner@example.test",...headers}});
     assert.equal((await route.GET(new Request("http://localhost/api/page"))).status,401);
@@ -115,6 +134,47 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.equal(allData.pageData.matched,1002);
     assert.deepEqual(allData.pageData.projectQuota,data.pageData.projectQuota);
     onSessionRead = () => {};
+    const year = new Date(now).getUTCFullYear();
+    const recapResponse = await route.GET(request({view:"statistics", year}));
+    assert.equal(recapResponse.status, 200);
+    assert.match(recapResponse.headers.get("server-timing"), /desc="rebuilt"/);
+    const recapData = await recapResponse.json();
+    assert.deepEqual(recapData.sessions, []);
+    assert.equal(recapData.pageData.recap.calls, 501);
+    assert.equal(recapData.pageData.recap.conversations, 501);
+    assert.equal(recapData.pageData.recap.usage.inputTokens, 501000);
+    assert.deepEqual(recapData.pageData.recap.projects.map(project => project.calls), [300, 201]);
+    assert.ok(!JSON.stringify(recapData).includes("never-return-this-title"));
+    const beforeWarm = batchCalls;
+    const warmRecap = await route.GET(request({view:"statistics", year}));
+    assert.match(warmRecap.headers.get("server-timing"), /desc="ready"/);
+    assert.equal(batchCalls - beforeWarm, 1, "The recap and its metadata share a single D1 snapshot");
+    assert.deepEqual((await warmRecap.json()).pageData.recap, recapData.pageData.recap);
+    const otherRecap = await route.GET(request({view:"statistics", year}, {"oai-authenticated-user-id":"other"}));
+    assert.equal((await otherRecap.json()).pageData.recap.calls, 1);
+
+    const recapState = await load("../app/api/statistics/seen/route.ts", prefix + `
+      import { annualRecapRange } from ${JSON.stringify(new URL("../../public/annual-recap-data.js", import.meta.url).href)};
+      import { requireViewer } from ${JSON.stringify(new URL("../lib/auth.ts", import.meta.url).href)};
+      import { json } from ${JSON.stringify(new URL("../lib/mesh.ts", import.meta.url).href)};
+    `);
+    const stateUrl = `http://localhost/api/statistics/seen?year=${year}`;
+    const stateRequest = (owner, method = "GET", origin = "http://localhost") => new Request(stateUrl, {
+      method, headers: { origin, "oai-authenticated-user-id": owner, "oai-authenticated-user-email": "viewer@example.test" },
+    });
+    assert.equal((await recapState.GET(new Request(stateUrl))).status, 401);
+    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: false, available: true });
+    assert.equal((await recapState.PUT(stateRequest("owner", "PUT", "https://other.example"))).status, 403);
+    assert.deepEqual(await (await recapState.PUT(stateRequest("owner", "PUT"))).json(), { seen: true });
+    assert.equal((await recapState.PUT(stateRequest("owner", "PUT"))).status, 200);
+    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: true });
+    assert.deepEqual(await (await recapState.GET(stateRequest("other"))).json(), { seen: false, available: true });
+    assert.deepEqual(await (await recapState.GET(stateRequest("no-sessions"))).json(), { seen: false, available: false });
+    assert.equal(database.prepare("SELECT count(*) AS count FROM dashboard_annual_recap_views").get().count, 1);
+    assert.equal((await recapState.DELETE(stateRequest("owner", "DELETE", "https://other.example"))).status, 403);
+    assert.deepEqual(await (await recapState.DELETE(stateRequest("owner", "DELETE"))).json(), { seen: false });
+    assert.deepEqual(await (await recapState.GET(stateRequest("owner"))).json(), { seen: false, available: true });
+
     // Date bounds must track edits and new snapshots, including malformed dates.
     database.prepare("UPDATE mesh_sessions SET snapshot_json=? WHERE node_id='a' AND session_id='0001'").run(JSON.stringify({calls:[{...value,timestamp:'2020-01-01'}, {...value,timestamp:'invalid'}]}));
     const indexed=database.prepare("SELECT first_call_day,last_call_day,invalid_call_dates FROM mesh_sessions WHERE node_id='a' AND session_id='0001'").get();
@@ -135,5 +195,6 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     database.close();
     delete globalThis[globalsKey];
     delete globalThis[`${globalsKey}Metadata`];
+    delete globalThis[`${globalsKey}MetadataQuery`];
   }
 });

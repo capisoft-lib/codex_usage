@@ -3,9 +3,11 @@ import { readSessionSlices, readFilters, StorageMigrationPending } from '../../.
 import { requireViewer } from '../../../lib/auth';
 import { json } from '../../../lib/mesh';
 import { db } from '../../../lib/db';
-import { quotaMetadataForOwner } from '../../../lib/usage';
+import { DAY_MS } from '../../../../src/storage/daily-rollups.mjs';
+import { readRecapRollups } from '../../../lib/annual-recap-rollups.mjs';
+import { quotaMetadataForOwner, quotaMetadataQuery } from '../../../lib/usage';
 import { PRICING_CATALOG_VERSION } from '../../../public/dashboard/pricing-catalog.js';
-import { createPageData } from '../../../public/dashboard/page-data.js';
+import { createPageData, parsePageQuery } from '../../../public/dashboard/page-data.js';
 import { matchesQuotaEtag } from '../../../public/dashboard/quota-periods.js';
 
 export async function GET(request: Request) {
@@ -17,10 +19,36 @@ export async function GET(request: Request) {
     if (raw.length > 64000) return json({error:'Requête trop longue.'},400);
     let parsed;
     try { parsed=JSON.parse(raw); } catch { return json({error:'Filtres invalides.'},400); }
+    const now = new Date();
+    const statistics = parsed?.view === 'statistics';
+    let recapSnapshot = null;
+    let recapTiming = null;
+    if (statistics) {
+      let range;
+      try { range = parsePageQuery(parsed, now); } catch { return json({error:'Filtres invalides.'},400); }
+      const start = performance.now();
+      try {
+        const database = db();
+        const query = quotaMetadataQuery(database, owner, true, false, false);
+        const legacy = database.prepare(`SELECT 1 FROM mesh_sessions s JOIN mesh_nodes n ON n.id=s.node_id
+          WHERE s.relational_version=0 AND n.owner_id=? AND n.revoked_at IS NULL LIMIT 1`).bind(owner);
+        // The metadata and daily totals come from the same D1 snapshot, so
+        // ready recaps need neither an earlier migration probe nor a revision reread.
+        const snapshot = await readRecapRollups(database, owner, range.start, range.end + 1 - DAY_MS, [legacy, ...query.statements]);
+        if (snapshot) {
+          const [pending, ...metadata] = snapshot.extraResults;
+          if (!pending.results.length) recapSnapshot = { ...snapshot, metadata: await query.finish(metadata) };
+        }
+      } catch {
+        console.warn('dashboard.statistics', { reason: 'recap_rollups_unavailable' });
+      }
+      const status = recapSnapshot ? (recapSnapshot.rebuilt ? 'rebuilt' : 'ready') : 'fallback';
+      recapTiming = `recap-rollups;dur=${Math.round(performance.now()-start)};desc="${status}"`;
+    }
     const useCurrentObservations = ['overview', 'projects'].includes(parsed?.view);
-    const metadata = await quotaMetadataForOwner(owner, parsed?.view === 'overview' && Date.parse(parsed.start) === 0, false, useCurrentObservations);
+    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || (parsed?.view === 'overview' && Date.parse(parsed.start) === 0), false, useCurrentObservations);
     let builder;
-    try { builder = createPageData(metadata, raw); } catch { return json({error:'Filtres invalides.'},400); }
+    try { builder = createPageData(metadata, raw, now); } catch { return json({error:'Filtres invalides.'},400); }
     if (builder.query.view === 'project-groups') {
       // Read only identity fields in one owner-scoped snapshot; no call history,
       // rollup warming or revision retry is needed for an editable catalogue.
@@ -34,19 +62,24 @@ export async function GET(request: Request) {
       return Response.json(builder.finish(), { headers: { 'Cache-Control': 'private, no-store' } });
     }
     const q = builder.query;
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, metadata.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null])));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, metadata.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null, q.view === 'statistics' ? q.end : null])));
     const etag = `"${Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,'0')).join('')}"`;
-    const headers = {ETag:etag, 'Cache-Control':'private, no-cache', Vary:'Cookie, OAI-Authenticated-User-Id'};
+    const headers: Record<string, string> = {ETag:etag, 'Cache-Control':'private, no-cache', Vary:'Cookie, OAI-Authenticated-User-Id'};
+    if (recapTiming) headers['Server-Timing'] = recapTiming;
     const unchanged = matchesQuotaEtag(request.headers.get('if-none-match'),etag);
-    if ((!['settings','detail','pricing'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+    if ((!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
     }
     if (unchanged) return new Response(null,{status:304,headers});
+    if (recapSnapshot) {
+      for (const session of recapSnapshot.sessions) builder.add(session);
+      return Response.json(builder.finish(), {headers});
+    }
     const nodes = new Map(metadata.nodes.filter(n=>!n.revokedAt).map(n=>[n.id,n]));
     if(q.view !== 'settings') {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{
         builder.add({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id,nodeAlias:nodes.get(row.node_id)?.alias});
-      },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),includeTurns:!q.pricingCompact,buckets:q.buckets,prepareCache:false});
+      },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),recap:q.view === 'statistics',includeTurns:!q.pricingCompact && q.view !== 'statistics',buckets:q.buckets,prepareCache:false});
       if (builder.weekly) await readSessionSlices(db(),owner,new Date(builder.weekly.scanFrom).toISOString(),new Date(builder.weekly.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
         builder.addWeekly({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
       },false,{aggregate:true,callTimes:true,prepareCache:false});

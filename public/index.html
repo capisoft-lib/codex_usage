@@ -11,6 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <script src="./themes.js"></script>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./annual-recap.css">
   <script src="./theme-sync.js" defer></script>
 </head>
 <body data-page="overview">
@@ -31,6 +32,10 @@
       <a class="sidenav-link" href="#conversations" data-nav-section="conversations">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v9H8l-3 3V6z"/></svg>
         <span data-i18n="nav.conversations">Conversations</span>
+      </a>
+      <a class="sidenav-link" href="#statistics" data-nav-section="statistics">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 15V9m5 6V5m5 10V7"/></svg>
+        <span data-i18n="nav.statistics">Statistiques</span>
       </a>
     </nav>
     <div class="sidenav-status">
@@ -244,6 +249,9 @@
         </section>
       </section>
 
+      <section class="page" data-page="statistics" hidden>
+        <div id="annualRecap" class="annual-recap"></div>
+      </section>
       <section class="page" data-page="settings" hidden>
         <div class="settings-layout">
           <article class="panel settings-card"><div class="settings-body"><a class="primary-button settings-link" href="#project-groups" data-i18n="groups.title">Regroupements de projets</a></div></article>
@@ -379,7 +387,44 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v9H8l-3 3V6z"/></svg>
       <span data-i18n="nav.conversations">Conversations</span>
     </a>
+    <a class="sidenav-link" href="#statistics" data-nav-section="statistics" aria-label="Statistiques" data-i18n-aria="nav.statistics">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 15V9m5 6V5m5 10V7"/></svg>
+      <span data-i18n="nav.statisticsShort">Stats</span>
+    </a>
   </nav>
+
+  <dialog id="annualRecapDialog" class="recap-dialog" aria-labelledby="annualRecapDialogTitle">
+    <div class="recap-dialog-layout">
+      <h2 id="annualRecapDialogTitle" class="recap-dialog-label" tabindex="-1" data-i18n="recap.title">Mon année avec Codex</h2>
+      <button class="recap-button recap-dialog-close" type="button" data-recap-dismiss aria-label="Fermer" data-i18n-aria="action.close"></button>
+      <div class="recap-dialog-body" tabindex="0">
+        <section class="recap-intro" id="annualRecapIntro">
+          <div class="recap-intro-text" aria-live="polite" aria-atomic="true"></div>
+        </section>
+        <div class="annual-recap" id="annualRecapDialogStats" hidden></div>
+      </div>
+      <div class="recap-dialog-actions">
+        <div class="recap-intro-actions">
+          <div class="recap-dialog-status" role="status" aria-live="polite"></div>
+          <button class="recap-button recap-dialog-primary" type="button" autofocus></button>
+        </div>
+        <div class="recap-controls" hidden></div>
+        <button type="button" class="recap-button recap-dialog-retry" data-i18n="recap.retry" hidden>Réessayer</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="annualRecapShareDialog" class="recap-share-dialog" aria-labelledby="annualRecapShareTitle">
+    <h2 id="annualRecapShareTitle" data-i18n="recap.share">Partager</h2>
+    <form method="dialog">
+      <button class="recap-button recap-dialog-close" type="submit" aria-label="Fermer" data-i18n-aria="action.close"></button>
+    </form>
+    <div class="recap-share-actions">
+      <button class="recap-button" type="button" data-share-action="copy" data-i18n="recap.shareCopy">Copier l’image</button>
+      <button class="recap-button" type="button" data-share-action="download" data-i18n="recap.download">Télécharger l’image</button>
+    </div>
+    <p class="recap-share-status" role="status"></p>
+  </dialog>
 
   <aside id="detailDrawer" class="drawer" aria-hidden="true">
     <div class="drawer-backdrop" data-close-drawer></div>

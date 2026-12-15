@@ -8,6 +8,14 @@ type SessionRow = { node_id: string; snapshot_json: string };
 export async function quotaMetadataForOwner(ownerId: string, includeFirstSession = false, includeQuotaHistory = true, includeCurrentObservations = false) {
   const database = db();
   if (includeFirstSession) await migrateLegacySessions(database, ownerId);
+  const query = quotaMetadataQuery(database, ownerId, includeFirstSession, includeQuotaHistory, includeCurrentObservations);
+  const results = typeof database.batch === 'function'
+    ? await database.batch(query.statements)
+    : await Promise.all(query.statements.map(statement => statement.all()));
+  return query.finish(results);
+}
+
+export function quotaMetadataQuery(database: D1Database, ownerId: string, includeFirstSession: boolean, includeQuotaHistory: boolean, includeCurrentObservations: boolean) {
   const statements = [
     database.prepare(`SELECT id, alias, enrolled_at, last_seen, revoked_at, privacy_json,
       ${includeQuotaHistory ? 'short_quota_json, quota_json, quota_history_json' : `CASE WHEN json_valid(short_quota_json) THEN json_remove(short_quota_json,'$.observations') END AS short_quota_json, CASE WHEN json_valid(quota_json) THEN ${includeCurrentObservations ? 'quota_json' : "json_remove(quota_json,'$.observations')"} END AS quota_json, NULL AS quota_history_json`},
@@ -15,19 +23,13 @@ export async function quotaMetadataForOwner(ownerId: string, includeFirstSession
     database.prepare(`SELECT COUNT(*) AS total${includeFirstSession ? ", MIN(s.started_at) AS first_session_at" : ""} FROM mesh_sessions s JOIN mesh_nodes n ON n.id = s.node_id WHERE n.owner_id = ? AND n.revoked_at IS NULL`).bind(ownerId),
     database.prepare("SELECT theme FROM dashboard_preferences WHERE owner_id = ?").bind(ownerId),
   ];
-  let nodeResult: {results:NodeRow[]}, count: {total:number;first_session_at:string|null}|null, preferences: {theme:string}|null;
-  if (typeof database.batch === 'function') {
-    // One D1 round trip and one consistent metadata snapshot.
-    const result = await database.batch(statements);
-    nodeResult = {results:result[0].results as NodeRow[]};
-    count = (result[1].results[0] as typeof count) || null;
-    preferences = (result[2].results[0] as typeof preferences) || null;
-  } else {
-    [nodeResult,count,preferences] = await Promise.all([
-      statements[0].all<NodeRow>(), statements[1].first<{total:number;first_session_at:string|null}>(), statements[2].first<{theme:string}>(),
-    ]);
-  }
-  const nodes = nodeResult.results || [];
+  return { statements, finish: (results: D1Result[]) => formatQuotaMetadata(results, includeCurrentObservations) };
+}
+
+async function formatQuotaMetadata(results: D1Result[], includeCurrentObservations: boolean) {
+  const nodes = (results[0].results || []) as NodeRow[];
+  const count = results[1].results[0] as { total: number; first_session_at?: string | null } | undefined;
+  const preferences = results[2].results[0] as { theme: string } | undefined;
   const active = nodes.filter((node) => !node.revoked_at);
   const quotas = active.filter((node) => node.quota_json).map((node) => ({ ...JSON.parse(node.quota_json!), nodeId: node.id, nodeAlias: node.alias, receivedAt: node.last_seen }));
   quotas.sort((a, b) => String(b.observedAt || b.receivedAt).localeCompare(String(a.observedAt || a.receivedAt)));

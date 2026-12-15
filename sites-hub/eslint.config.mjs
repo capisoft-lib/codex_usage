@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "vendor/picomatch/**",
+    // Upstream browser bundles are copied as-is by sync:dashboard.
+    "public/dashboard/html-to-image.js",
+    "public/dashboard/web-share-polyfill.js",
+    "public/dashboard/web-share-polyfill-style.js",
     "next-env.d.ts",
   ]),
   eslint.configs.recommended,

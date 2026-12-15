@@ -3,6 +3,8 @@ import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readSessionSlices, readQuotaCalls, readQuotaCalibration, readQuotaSamples } from "../../src/storage/relational-reader.mjs";
+import { readRecapRollups } from "../lib/annual-recap-rollups.mjs";
+import { createAnnualRecap } from "../../public/annual-recap-data.js";
 
 test("real workerd D1 supports relational migrations, atomic ingest and grouped reads", async () => {
   const mf = new Miniflare(
@@ -115,6 +117,45 @@ test("real workerd D1 supports relational migrations, atomic ingest and grouped 
     await readQuotaSamples(db,'owner',Date.parse('2026-09-01'),Date.parse('2026-09-16'),Date.parse('2026-09-16T00:37:00Z'),'n',call=>samples.push(call));
     assert.equal(samples.length,2,'Exact EMA hours retain separate event groups');
     assert.equal(samples.reduce((n,c)=>n+c.usage.inputTokens,0),1001000);
+
+    const first = Date.parse("2025-01-01");
+    const last = Date.parse("2026-09-16");
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM usage_recap_days").first()).n, 0);
+    assert.equal((await readRecapRollups(db, "owner", first, last)).rebuilt, true);
+    const prepared = await readRecapRollups(db, "owner", first, last);
+    assert.equal(prepared.rebuilt, false);
+    const cached = [...prepared.sessions];
+    for (const year of [2025, 2026]) {
+      const start = Date.UTC(year, 0, 1);
+      const end = Date.UTC(year + 1, 0, 1) - 1;
+      const expected = createAnnualRecap(year, { start, end }, "Unknown", []);
+      const actual = createAnnualRecap(year, { start, end }, "Unknown", []);
+      await readSessionSlices(db, "owner", new Date(start).toISOString(), new Date(end).toISOString(), false, null, row => {
+        expected.add({ ...JSON.parse(row.snapshot_json), nodeId: row.node_id });
+      }, false, { recap: true });
+      for (const row of cached) actual.add(row);
+      assert.deepEqual(actual.finish(), expected.finish());
+    }
+    assert.deepEqual([...(await readRecapRollups(db, "another-owner", first, last)).sessions], []);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM usage_recap_days").first()).n, 2);
+
+    // A late correction moves the only historic session's calls to another UTC
+    // day. The newer day's clean rows remain intact, and no stale rows survive.
+    const correctHistory = db.prepare("UPDATE usage_calls SET timestamp_ms=?,model=? WHERE session_id='old'");
+    await correctHistory.bind(Date.parse("2025-06-11T12:00:00Z"), "fixed-model").run();
+    assert.deepEqual((await db.prepare("SELECT day_ms,dirty FROM usage_recap_days ORDER BY day_ms").all()).results, [
+      { day_ms: Date.parse("2025-06-10"), dirty: 1 },
+      { day_ms: Date.parse("2026-09-10"), dirty: 0 },
+    ]);
+    const repaired = await readRecapRollups(db, "owner", first, last);
+    assert.equal(repaired.rebuilt, true);
+    const corrected = [...repaired.sessions];
+    assert.equal(corrected.find(s => s.sourceSessionId === "old").calls[0].timestamp, "2025-06-11T00:00:00.000Z");
+    assert.equal(corrected.find(s => s.sourceSessionId === "old").calls[0].model, "fixed-model");
+    await db.prepare("DELETE FROM mesh_sessions WHERE session_id='old'").run();
+    assert.deepEqual([...(await readRecapRollups(db, "owner", first, last)).sessions].map(s => s.sourceSessionId), ["s"]);
+    await db.prepare("UPDATE mesh_nodes SET revoked_at='2026-09-16' WHERE id='n'").run();
+    assert.deepEqual([...(await readRecapRollups(db, "owner", first, last)).sessions], []);
   } finally {
     await mf.dispose();
   }

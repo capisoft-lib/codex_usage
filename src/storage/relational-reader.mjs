@@ -39,6 +39,51 @@ const call = `json_object('timestamp',c.timestamp,'turnId',c.turn_id,'model',c.m
 const turn = `json_object('id',t.id,'startedAt',t.started_at,'completedAt',t.completed_at,'durationMs',t.duration_ms,
   'model',t.model,'effort',t.effort,'serviceTier',t.service_tier,'calls',t.calls,'usage',json(${usage("t")}))`;
 
+async function readRecapSlices(database, owner, lower, upper, consume) {
+  const bounds = await database.prepare(`SELECT
+    min((SELECT timestamp_ms FROM usage_calls WHERE node_id=n.id AND timestamp_ms BETWEEN ? AND ?
+      ORDER BY timestamp_ms LIMIT 1)) AS first,
+    max((SELECT timestamp_ms FROM usage_calls WHERE node_id=n.id AND timestamp_ms BETWEEN ? AND ?
+      ORDER BY timestamp_ms DESC LIMIT 1)) AS last
+    FROM mesh_nodes n WHERE n.owner_id=? AND n.revoked_at IS NULL`).bind(lower, upper, lower, upper, owner).first();
+  if (bounds?.first == null || bounds.last == null) return;
+  // Bound the amount of call history each statement groups. Drive the scan by
+  // owner and the node/time index, then look up only the matched sessions.
+  const query = `WITH grouped AS MATERIALIZED (
+    SELECT c.node_id,c.session_id,CAST(c.timestamp_ms/${DAY_MS} AS INTEGER) AS day,c.model,
+      count(*) AS calls,sum(c.input_tokens) AS inputTokens,sum(c.cached_input_tokens) AS cachedInputTokens,
+      sum(c.output_tokens) AS outputTokens,sum(c.total_tokens) AS totalTokens
+    FROM mesh_nodes n CROSS JOIN usage_calls c INDEXED BY usage_calls_node_time
+    WHERE n.owner_id=? AND n.revoked_at IS NULL AND c.node_id=n.id AND c.timestamp_ms BETWEEN ? AND ?
+    GROUP BY c.node_id,c.session_id,day,c.model
+  )
+  SELECT g.*,json_extract(s.snapshot_json,'$.cwd') AS cwd,
+    json_extract(s.snapshot_json,'$.projectName') AS projectName,
+    json_extract(s.snapshot_json,'$.projectGitHubUrl') AS projectGitHubUrl
+  FROM grouped g JOIN mesh_sessions s ON s.node_id=g.node_id AND s.session_id=g.session_id
+  ORDER BY g.node_id,g.session_id`;
+  const measurements = ["inputTokens", "cachedInputTokens", "outputTokens", "totalTokens"];
+  for (let start = bounds.first; start <= bounds.last; start += 14 * DAY_MS) {
+    const end = Math.min(bounds.last, start + 14 * DAY_MS - 1);
+    const result = await database.prepare(query).bind(owner, start, end).all();
+    let nodeId, sessionId, session;
+    for (const row of result.results || []) {
+      if (row.node_id !== nodeId || row.session_id !== sessionId) {
+        if (session) await consume({ node_id: nodeId, session_id: sessionId, snapshot_json: JSON.stringify(session) });
+        ({ node_id: nodeId, session_id: sessionId } = row);
+        session = { id: sessionId, cwd: row.cwd, projectName: row.projectName, projectGitHubUrl: row.projectGitHubUrl, calls: [] };
+      }
+      session.calls.push({
+        timestamp: new Date(row.day * DAY_MS).toISOString(),
+        model: row.model,
+        _count: row.calls,
+        _totals: Object.fromEntries(measurements.map(key => [key, row[key]])),
+      });
+    }
+    if (session) await consume({ node_id: nodeId, session_id: sessionId, snapshot_json: JSON.stringify(session) });
+  }
+}
+
 export async function readSessionSlices(
   database,
   owner,
@@ -57,6 +102,7 @@ export async function readSessionSlices(
   const upper = Number.isFinite(Date.parse(to))
     ? Date.parse(to)
     : 8640000000000000;
+  if (options.recap) return readRecapSlices(database, owner, lower, upper, consume);
   const range = `(c.timestamp_ms BETWEEN ${lower} AND ${upper}${includeInvalid ? " OR c.timestamp_ms IS NULL" : ""})`;
   const model = !options.callTimes && options.model && options.model !== "all" ? options.model : null;
   // Totals plus per-call context bands retain prices, including historical day,

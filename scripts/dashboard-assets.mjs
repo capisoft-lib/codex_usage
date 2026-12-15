@@ -1,4 +1,7 @@
 export const DASHBOARD_ASSETS = Object.freeze([
+  "annual-recap-data.js",
+  "annual-recap-ui.js",
+  "annual-recap.css",
   "api-pricing.js",
   "app.js",
   "conversation-title.js",
@@ -23,6 +26,8 @@ export const DASHBOARD_ASSETS = Object.freeze([
   "pricing-ui.js",
   "quota-forecast.js",
   "forecast-goals.js",
+  "html-to-image.js",
+  "html-to-image-LICENSE.txt",
   "reset-deadlines.js",
   "quota-display.js",
   "quota-data.js",
@@ -36,4 +41,7 @@ export const DASHBOARD_ASSETS = Object.freeze([
   "translations.js",
   "usage-pricing.js",
   "visualization.js",
+  "web-share-polyfill.js",
+  "web-share-polyfill-style.js",
+  "web-share-polyfill-LICENSE.txt",
 ]);

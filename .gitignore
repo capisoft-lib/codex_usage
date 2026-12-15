@@ -14,6 +14,7 @@ sites-hub/public/dashboard/
 .cache/
 .wrangler/
 .codex/
+.codex-attachments/
 .codex-remote-attachments/
 auth.json
 

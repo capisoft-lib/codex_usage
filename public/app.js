@@ -1,4 +1,6 @@
 import { conversationTitle } from "./conversation-title.js";
+import { featuredRecapYear } from "./annual-recap-data.js";
+import { createAnnualRecapDialog, createAnnualRecapView, RECAP_I18N } from "./annual-recap-ui.js";
 import { fetchUsage } from './storage-fetch.js';
 import { weeklyQuotaPeriods, quotaRemainingPercent, shortQuotaDisplay, quotaCountdownText, normalizeTimeFormat, timeFormatOptions } from "./quota-display.js";
 import { quotaMetadata } from "./quota-data.js";
@@ -388,7 +390,8 @@ function renderGroupEditor() {
 }
 
 for (const [language, messages] of Object.entries(FORECAST_GOALS_I18N)) Object.assign(I18N[language], messages);
-const PAGES = ["project-groups", "overview", "projects", "quota", "conversations", "settings"];
+for (const [language, messages] of Object.entries(RECAP_I18N)) Object.assign(I18N[language], messages);
+const PAGES = ["project-groups", "overview", "projects", "quota", "conversations", "statistics", "settings"];
 for (const [language, messages] of Object.entries(PRICING_I18N)) Object.assign(I18N[language], messages);
 const PAGE_TITLE_KEYS = {
   "project-groups": "groups.title",
@@ -396,6 +399,7 @@ const PAGE_TITLE_KEYS = {
   projects: "projects.title",
   quota: "kpi.weeklyQuota",
   conversations: "table.title",
+  statistics: "nav.statistics",
   settings: "nav.settings",
 };
 const VIEW_KEY = "codex-usage-view";
@@ -421,6 +425,7 @@ const state = {
   data: null,
   dataMode: loadDataMode(),
   view: loadView(),
+  recapYear: featuredRecapYear(),
   period: "today",
   customRange: loadCustomRange(),
   query: "",
@@ -861,6 +866,7 @@ function setPageLoading(active, error = null) {
     overlay.remove(); element.removeAttribute('aria-busy'); wrapper.classList.remove('region-loading'); wrapper.classList.remove('metric-loading');
   }
   loadingRegions.clear();
+  if (state.view === "statistics" && (active || error)) renderAnnualRecap(error);
   if (!active) return;
   if (state.view === 'overview') {
     if (!$('#costSummary')?.children.length) renderCostSummary([]);
@@ -915,6 +921,7 @@ function render() {
   } else if (state.view === "projects") renderProjectsPage(overviewSessions());
   else if (state.view === "quota") renderQuotaPage();
   else if (state.view === "conversations") renderTable(scopedSessions());
+  else if (state.view === "statistics") renderAnnualRecap();
   else if (state.view === "settings") { renderSettingsNodes(); renderSubscriptionSettings(); }
   else if (state.view === "project-groups") renderGroupEditor();
   renderFreshness();
@@ -1811,6 +1818,8 @@ function renderFreshness() {
       start: range.start.toLocaleString(locale(), options),
       end: range.resetsAt ? range.resetsAt.toLocaleString(locale(), options) : t("period.now"),
     });
+  } else if (state.view === "statistics") {
+    $("#periodLabel").textContent = String(state.recapYear);
   } else if (state.view === "project-groups") {
     $("#periodLabel").textContent = t("period.all");
   } else if (state.view === "settings") {
@@ -1947,6 +1956,177 @@ let dataModeRequest = Promise.resolve();
 let fullUsageData = null;
 let pageLoadTimer = null;
 const pageCache = new Map();
+const annualPageRequests = new Map();
+const knownRecapYears = new Map();
+const recordedRecaps = new Set();
+const pendingRecaps = new Map();
+let recapAutoCheck;
+let recapAwaitingVisibility = false;
+let recapReplayPending = false;
+let recapDialog;
+let recapView;
+
+function annualRecapQuery(year) {
+  return { view: "statistics", year, projectGroups: effectiveProjectGroups(), unknownProject: t("projects.unknown") };
+}
+
+function renderAnnualRecap(error = null) {
+  if (state.view !== "statistics") return;
+  recapView ??= createAnnualRecapView($("#annualRecap"), {
+    t, escapeHtml,
+    onYearChange(year) {
+      if (year === state.recapYear) return;
+      state.recapYear = year;
+      schedulePageLoad();
+    },
+    onReplay: (year, button) => resetAnnualRecap(year, button, true),
+    onReset: (year, button) => resetAnnualRecap(year, button, false),
+  });
+  const annual = state.data?.requestKey === pageRequestKey() ? state.data : null;
+  const first = new Date(annual?.firstSessionAt || NaN).getUTCFullYear();
+  const previous = knownRecapYears.get(state.dataMode);
+  if (first >= 1970) knownRecapYears.set(state.dataMode, first);
+  const maxYear = new Date().getUTCFullYear();
+  recapView.update({
+    recap: annual?.pageData?.recap, source: state.dataMode, locale: locale(), year: state.recapYear,
+    minYear: Math.min(state.recapYear, first || previous || maxYear - 1), maxYear,
+    loading: !annual && !error, error,
+  });
+}
+
+function openAnnualRecap(year, source) {
+  recapDialog ??= createAnnualRecapDialog($("#annualRecapDialog"), {
+    t, escapeHtml, prepare: prepareAnnualRecap, onPresented: recordAnnualRecap,
+  });
+  recapDialog.open({ year, source, locale: locale() });
+}
+
+async function prepareAnnualRecap({ year, source }, signal) {
+  if (state.automaticGrouping && !(await ensureProjectCatalog(source))) throw new Error(t("load.errorToast"));
+  signal.throwIfAborted();
+  const annual = await requestAnnualPage(source, JSON.stringify(annualRecapQuery(year)), { reuse: true });
+  signal.throwIfAborted();
+  return annual.pageData?.recap;
+}
+
+async function fetchPage(source, query, cached, force, signal) {
+  const parameters = new URLSearchParams({ source, query });
+  if (force) parameters.set("refresh", "1");
+  const response = await fetchDashboardUsage(`/api/page?${parameters}`, {
+    signal, headers: !force && cached?.etag ? { "If-None-Match": cached.etag } : {},
+  });
+  signal.throwIfAborted();
+  const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
+  return { data, etag: response.headers?.get("etag") || (response.status === 304 ? cached?.etag : null) };
+}
+
+function cachePage(key, result) {
+  pageCache.delete(key);
+  pageCache.set(key, { ...result, receivedAt: Date.now() });
+  while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
+}
+
+async function requestAnnualPage(source, query, { reuse = false, force = false } = {}) {
+  const key = `${source}:${query}`;
+  const pending = annualPageRequests.get(key);
+  if (pending) return pending;
+  const cached = pageCache.get(key);
+  if (reuse && cached?.data?.pageData?.recap && !cached.data.stale && Date.now() - cached.receivedAt < POLL_INTERVAL_MS) return cached.data;
+  // The dialog and page can stop waiting independently without canceling a shared read.
+  const request = fetchPage(source, query, cached, force, AbortSignal.timeout(60000)).then(result => {
+    result.data.requestKey = key;
+    result.data.requestSource = source;
+    cachePage(key, result);
+    return result.data;
+  }).finally(() => annualPageRequests.delete(key));
+  annualPageRequests.set(key, request);
+  return request;
+}
+
+function recordAnnualRecap({ source, year }) {
+  const key = `${source}:${year}`;
+  if (recordedRecaps.has(key) || pendingRecaps.has(key)) return;
+  const request = (async () => {
+    try {
+      if (runtimeCapabilities.runtime === "hosted") {
+        const response = await fetchDashboardUsage(`/api/statistics/seen?year=${year}`, { method: "PUT", keepalive: true });
+        if (!response.ok) return;
+      } else {
+        try { localStorage.setItem(`codex-usage-recap-seen:${key}`, "1"); } catch { /* This tab still remembers the view. */ }
+      }
+      recordedRecaps.add(key);
+    } catch { /* A future visit can present the intro again if the write failed. */ }
+  })();
+  pendingRecaps.set(key, request);
+  void request.finally(() => pendingRecaps.delete(key));
+}
+
+const RECAP_NEXT_YEAR_KEY = "codex-usage-recap-next-year";
+
+async function resetAnnualRecap(year, button, replay) {
+  if (recapReplayPending || recapDialog?.isOpen()) return;
+  const source = state.dataMode;
+  const key = `${source}:${year}`;
+  recapReplayPending = button.disabled = true;
+  try {
+    await pendingRecaps.get(key);
+    if (runtimeCapabilities.runtime === "hosted") {
+      const response = await fetchDashboardUsage(`/api/statistics/seen?year=${year}`, { method: "DELETE", cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } else {
+      try { localStorage.removeItem(`codex-usage-recap-seen:${key}`); } catch { /* A blocked browser store cannot persist the reset. */ }
+    }
+    recordedRecaps.delete(key);
+    if (replay) {
+      try { localStorage.removeItem(RECAP_NEXT_YEAR_KEY); } catch { /* Replay still opens in the current tab. */ }
+      if (state.dataMode === source && state.view === "statistics") openAnnualRecap(year, source);
+    } else {
+      try { localStorage.setItem(RECAP_NEXT_YEAR_KEY, String(year)); } catch { /* The featured edition still follows the saved account state. */ }
+      toast(t("recap.resetDone"));
+    }
+  } catch (error) {
+    toast(t("load.error", { error: error.message }));
+  } finally { recapReplayPending = button.disabled = false; }
+}
+
+function maybeOpenAnnualRecap() {
+  if (recapAutoCheck || recapDialog?.isOpen() || recapReplayPending) return;
+  recapAwaitingVisibility = document.hidden;
+  if (recapAwaitingVisibility) return;
+  const initialView = state.view;
+  let year = featuredRecapYear();
+  try {
+    const nextYear = Number(localStorage.getItem(RECAP_NEXT_YEAR_KEY));
+    if (Number.isInteger(nextYear) && nextYear >= 1970 && nextYear <= new Date().getUTCFullYear()) year = nextYear;
+  } catch { /* The featured year is available without local preferences. */ }
+  const source = state.dataMode;
+  const key = `${source}:${year}`;
+  if (recordedRecaps.has(key)) return;
+  recapAutoCheck = (async () => {
+    try {
+      if (runtimeCapabilities.runtime === "hosted") {
+        const response = await fetchDashboardUsage(`/api/statistics/seen?year=${year}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const { seen, available } = await response.json();
+        if (seen) { recordedRecaps.add(key); return; }
+        if (!available) return;
+      } else {
+        if (!state.data?.sessionCount) return;
+        try {
+          if (localStorage.getItem(`codex-usage-recap-seen:${key}`)) return;
+        } catch { /* The recap is still available when browser storage is disabled. */ }
+      }
+      recapAwaitingVisibility = document.hidden;
+      if (!recapAwaitingVisibility && state.dataMode === source && state.view === initialView && !recapReplayPending
+        && !document.querySelector("dialog[open]")) {
+        try { localStorage.removeItem(RECAP_NEXT_YEAR_KEY); } catch { /* The account-level marker still prevents another presentation. */ }
+        openAnnualRecap(year, source);
+      }
+    } catch { /* The sidebar remains available if the intro check fails. */ }
+  })();
+  void recapAutoCheck.finally(() => { recapAutoCheck = null; });
+}
+
 let pricingRequest = null;
 let detailController = null;
 const quotaResponses = new Map();
@@ -2016,8 +2196,10 @@ async function loadData(force = false, silent = false) {
   }
   clearTimeout(pageLoadTimer);
   const quotaView = state.view === "quota";
+  const statisticsView = state.view === "statistics";
   const source = state.dataMode;
-  const key = quotaView ? `${source}:quota:${state.selectedQuotaReset || "current"}` : pageRequestKey();
+  const query = quotaView ? null : JSON.stringify(pageQuery());
+  const key = quotaView ? `${source}:quota:${state.selectedQuotaReset || "current"}` : `${source}:${query}`;
   const quotaPrefix = `${source}:quota:`;
   if (dataRequest && !dataController?.signal.aborted && (dataRequestKey === key || (quotaView && dataRequestKey?.startsWith(quotaPrefix) && sameQuotaReset(dataRequestKey.slice(quotaPrefix.length), state.selectedQuotaReset)))) return dataRequest;
   dataController?.abort();
@@ -2032,19 +2214,17 @@ async function loadData(force = false, silent = false) {
   dataRequest = (async () => {
     try {
       if (quotaView) await loadQuotaData(force, source, controller.signal);
-      else {
-        const cached = pageCache.get(key);
-        const parameters = new URLSearchParams({ source, query: JSON.stringify(pageQuery()) });
-        if (force) parameters.set("refresh", "1");
-        const response = await fetchDashboardUsage(`/api/page?${parameters}`, { signal: controller.signal, headers: !force && cached?.etag ? {"If-None-Match":cached.etag} : {} });
-        if (controller.signal.aborted) return;
-        const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
+      else if (statisticsView) {
+        const data = await requestAnnualPage(source, query, { force, reuse: missingPage && !force });
+        if (!controller.signal.aborted) applyUsageData(data);
+      } else {
+        const result = await fetchPage(source, query, pageCache.get(key), force, controller.signal);
+        const { data } = result;
         if (controller.signal.aborted) return;
         data.requestKey = key;
         data.requestSource = source;
         if (data.pageData?.view === "conversations") { state.page = data.pageData.page; data.requestKey = pageRequestKey(); }
-        pageCache.delete(key); pageCache.set(key, {data, etag:response.headers?.get("etag") || (response.status === 304 ? cached?.etag : null)});
-        while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
+        cachePage(key, result);
         applyUsageData(data);
       }
       if (force && !controller.signal.aborted) toast(t(source === "centralized" ? "refresh.doneCentralized" : "refresh.done"));
@@ -2081,6 +2261,7 @@ async function loadData(force = false, silent = false) {
 }
 
 function pageQuery(view = state.view, id = null) {
+  if (view === "statistics") return annualRecapQuery(state.recapYear);
   const requestNow = new Date(Math.floor(Date.now() / 60000) * 60000);
   const range = dateRange(requestNow);
   const fixedEnd = state.transientRange || (state.period === "custom" && state.customRange.end);
@@ -2510,7 +2691,9 @@ async function initializeDashboard() {
   syncCustomRangeControls();
   if (location.hash.replace(/^#/, "") !== state.view) history.replaceState(null, "", `#${state.view}`);
   syncPageChrome();
+  if (runtimeCapabilities.runtime === "hosted") maybeOpenAnnualRecap();
   await loadData();
+  if (runtimeCapabilities.runtime !== "hosted") maybeOpenAnnualRecap();
 }
 
 initializePwa();
@@ -2542,6 +2725,7 @@ setInterval(() => {
 }, POLL_INTERVAL_MS);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
+    if (recapAwaitingVisibility) maybeOpenAnnualRecap();
     syncQuotaClock();
     void pollForNewData();
   }
