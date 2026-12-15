@@ -83,7 +83,6 @@ body[data-page="statistics"] .periods { display: none; }
 .recap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
 .recap-share .recap-card-actions { margin-block-start: 28px; }
 .recap-card-actions .recap-button { margin-top: 0; }
-.recap-graphic .recap-share-status:not(:empty) { margin-top: 8px; color: var(--recap-muted); font-size: 13px; }
 .recap-details-button:not(.has-count)::after { content: "+"; margin-inline-start: .6em; }
 .recap-details-button[aria-expanded="true"]:not(.has-count)::after { content: "−"; }
 .recap-count { margin-inline-start: .5em; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 15%, transparent); font-variant-numeric: tabular-nums; }
@@ -137,6 +136,17 @@ body:has(.recap-dialog[open]) { overflow: hidden; }
 }
 .recap-dialog-close::before { transform: rotate(45deg); }
 .recap-dialog-close::after { transform: rotate(-45deg); }
+.recap-share-dialog {
+  box-sizing: border-box; inline-size: min(25rem, calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem);
+  margin: auto; padding: 22px;
+}
+.recap-share-dialog h2 { margin: 0 42px 18px 0; font-size: 22px; }
+.recap-share-dialog::backdrop { background: rgb(5 8 6 / 55%); backdrop-filter: none; }
+.recap-share-actions { display: grid; gap: 8px; }
+.recap-share-actions .recap-button { text-align: start; }
+.recap-share-actions [hidden] { display: none; }
+.recap-share-status { margin: 0; color: var(--muted); font-size: 14px; }
+.recap-share-status:not(:empty) { margin-block-start: 10px; }
 .recap-dialog-body { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .recap-dialog-layout:has(.recap-intro:not([hidden])) {
   background: radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--accent) 15%, var(--surface)), var(--surface) 68%);

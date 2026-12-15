@@ -395,7 +395,7 @@
 
   <dialog id="annualRecapDialog" class="recap-dialog" aria-labelledby="annualRecapDialogTitle">
     <div class="recap-dialog-layout">
-      <h2 id="annualRecapDialogTitle" class="recap-dialog-label" data-i18n="recap.title">Mon année avec Codex</h2>
+      <h2 id="annualRecapDialogTitle" class="recap-dialog-label" tabindex="-1" data-i18n="recap.title">Mon année avec Codex</h2>
       <button class="recap-button recap-dialog-close" type="button" data-recap-dismiss aria-label="Fermer" data-i18n-aria="action.close"></button>
       <div class="recap-dialog-body" tabindex="0">
         <section class="recap-intro" id="annualRecapIntro">
@@ -412,6 +412,19 @@
         <button type="button" class="recap-button recap-dialog-retry" data-i18n="recap.retry" hidden>Réessayer</button>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="annualRecapShareDialog" class="recap-share-dialog" aria-labelledby="annualRecapShareTitle">
+    <h2 id="annualRecapShareTitle" data-i18n="recap.share">Partager</h2>
+    <form method="dialog">
+      <button class="recap-button recap-dialog-close" type="submit" aria-label="Fermer" data-i18n-aria="action.close"></button>
+    </form>
+    <div class="recap-share-actions">
+      <button class="recap-button" type="button" data-share-action="native" data-i18n="recap.shareNative" hidden>Partager via une application…</button>
+      <button class="recap-button" type="button" data-share-action="copy" data-i18n="recap.shareCopy" hidden>Copier l’image</button>
+      <button class="recap-button" type="button" data-share-action="download" data-i18n="recap.download">Télécharger l’image</button>
+    </div>
+    <p class="recap-share-status" role="status"></p>
   </dialog>
 
   <aside id="detailDrawer" class="drawer" aria-hidden="true">

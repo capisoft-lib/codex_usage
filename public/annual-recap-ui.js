@@ -107,25 +107,25 @@ const introMessages = {
     "新年快乐！", "感谢你使用 Codex Usage。感谢你的信任，也很高兴能陪伴你使用 Codex 工作。",
     "查看统计", "重看介绍", "正在准备统计数据…", "统计数据已准备好", "重试", "第 {n} 步，共 2 步"],
 };
-const shareFeedback = {
-  fr: ["Téléchargement de l’image lancé.", "Impossible de préparer l’image."],
-  en: ["Image download started.", "Could not prepare the image."],
-  de: ["Bilddownload gestartet.", "Das Bild konnte nicht erstellt werden."],
-  es: ["Descarga de la imagen iniciada.", "No se pudo preparar la imagen."],
-  it: ["Download dell’immagine avviato.", "Impossibile preparare l’immagine."],
-  pt: ["Transferência da imagem iniciada.", "Não foi possível preparar a imagem."],
-  ja: ["画像のダウンロードを開始しました。", "画像を作成できませんでした。"],
-  ru: ["Загрузка изображения началась.", "Не удалось подготовить изображение."],
-  zh: ["已开始下载图片。", "无法生成图片。"],
+const shareTerms = ["recap.shareNative", "recap.shareCopy", "recap.shareCopied", "recap.shareError"];
+const shareMessages = {
+  fr: ["Partager via une application…", "Copier l’image", "Image copiée.", "Impossible de terminer cette action."],
+  en: ["Share via an app…", "Copy image", "Image copied.", "Could not complete this action."],
+  de: ["Über eine App teilen…", "Bild kopieren", "Bild kopiert.", "Die Aktion konnte nicht abgeschlossen werden."],
+  es: ["Compartir mediante una aplicación…", "Copiar imagen", "Imagen copiada.", "No se pudo completar esta acción."],
+  it: ["Condividi tramite un’app…", "Copia immagine", "Immagine copiata.", "Impossibile completare questa azione."],
+  pt: ["Partilhar através de uma aplicação…", "Copiar imagem", "Imagem copiada.", "Não foi possível concluir esta ação."],
+  ja: ["アプリで共有…", "画像をコピー", "画像をコピーしました。", "この操作を完了できませんでした。"],
+  ru: ["Поделиться через приложение…", "Копировать изображение", "Изображение скопировано.", "Не удалось выполнить действие."],
+  zh: ["通过应用分享…", "复制图片", "已复制图片。", "无法完成此操作。"],
 };
 export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([language, labels]) => [
   language, {
     ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])),
     ...Object.fromEntries(introTerms.map((key, i) => [key, introMessages[language][i]])),
+    ...Object.fromEntries(shareTerms.map((key, i) => [key, shareMessages[language][i]])),
     "recap.reset": resetLabels[language][0],
     "recap.resetDone": resetLabels[language][1],
-    "recap.shareDownload": shareFeedback[language][0],
-    "recap.shareError": shareFeedback[language][1],
     "nav.statisticsShort": shortNav[language],
   },
 ]));
@@ -177,7 +177,6 @@ function createShareImage({ title, lines, year, period }, chapter) {
   });
   ctx.font = "600 24px system-ui";
   ctx.fillText(period, 85, 625, 770);
-  // Encode during the click so the operating system still accepts the share gesture.
   const encoded = canvas.toDataURL("image/png");
   const bytes = Uint8Array.from(atob(encoded.split(",")[1]), character => character.charCodeAt(0));
   return new File([bytes], `codex-${year}-${themes[chapter]}.png`, { type: "image/png" });
@@ -191,6 +190,49 @@ function downloadShareImage(image) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+function createShareDialog(dialog, t) {
+  const native = dialog.querySelector('[data-share-action="native"]');
+  const copy = dialog.querySelector('[data-share-action="copy"]');
+  const download = dialog.querySelector('[data-share-action="download"]');
+  const feedback = dialog.querySelector('[role="status"]');
+  let current;
+
+  dialog.addEventListener("close", () => { if (!dialog.open) current = null; });
+  dialog.addEventListener("click", async event => {
+    const action = event.target.closest("button[data-share-action]")?.dataset.shareAction;
+    if (!action || !current?.image || current.busy) return;
+    const session = current;
+    session.busy = true;
+    feedback.textContent = "";
+    try {
+      if (action === "native") await navigator.share({ files: [session.image], title: session.title });
+      if (action === "copy") await navigator.clipboard.write([new ClipboardItem({ "image/png": session.image })]);
+      if (action === "download") downloadShareImage(session.image);
+      if (current !== session || !dialog.open) return;
+      if (action === "copy") feedback.textContent = t("recap.shareCopied");
+      else dialog.close();
+    } catch (error) {
+      if (current === session && dialog.open && error.name !== "AbortError") feedback.textContent = t("recap.shareError");
+    } finally {
+      session.busy = false;
+    }
+  });
+
+  return (card, chapter) => {
+    if (dialog.open) return;
+    let image;
+    try { image = createShareImage(card, chapter); } catch { /* Leave a clear error in the share dialog. */ }
+    current = { image, title: card.title };
+    native.hidden = !(image && navigator.share && navigator.canShare?.({ files: [image] }));
+    copy.hidden = !(image && typeof ClipboardItem === "function" && navigator.clipboard?.write);
+    download.disabled = !image;
+    feedback.textContent = image ? "" : t("recap.shareError");
+    dialog.showModal();
+  };
+}
+
+let openShareDialog;
 
 export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null, onReset = null, controls = null }) {
   let input;
@@ -256,8 +298,9 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       root.querySelector('[data-recap-action="detail"]').focus();
       return;
     }
-    if (action === "share" || action === "download") {
-      void shareImage(action);
+    if (action === "share") {
+      openShareDialog ??= createShareDialog(document.querySelector("#annualRecapShareDialog"), t);
+      openShareDialog(shareCard, chapter);
       return;
     }
     render();
@@ -265,27 +308,6 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
   }
   root.addEventListener("click", handleClick);
   controls?.addEventListener("click", handleClick);
-
-  async function shareImage(action) {
-    const feedback = root.querySelector("[data-recap-share-status]");
-    feedback.textContent = "";
-    try {
-      const image = createShareImage(shareCard, chapter);
-      const files = [image];
-      if (action === "share" && navigator.share && navigator.canShare?.({ files })) {
-        try {
-          await navigator.share({ files, title: shareCard.title });
-          return;
-        } catch (error) {
-          if (error.name === "AbortError") return;
-        }
-      }
-      downloadShareImage(image);
-      feedback.textContent = t("recap.shareDownload");
-    } catch {
-      feedback.textContent = t("recap.shareError");
-    }
-  }
 
   function coveredPeriod(recap, locale) {
     const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
@@ -415,8 +437,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     }
     return {
       share: { title: t("recap.title"), lines: shareLines(recap, number) },
-      lead: `<div><h3 class="recap-label">${e(t("recap.shareTitle"))}</h3><p class="recap-headline">${recap.year}</p>
-        <button class="recap-button" type="button" data-recap-action="download">${e(t("recap.download"))}</button></div>`,
+      lead: heading("recap.shareTitle", recap.year),
       graphic: `<figure class="recap-share-art"><div class="recap-share-brand">CODEX USAGE <span>${recap.year}</span></div>
         <p>${e(t("recap.title"))}</p><dl>${shareLines(recap, number).map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>
         <small>${e(coveredPeriod(recap, locale))}</small></figure>`,
@@ -457,8 +478,8 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
         <div class="recap-graphic">${graphic}<div class="recap-card-actions">
           <button class="recap-button recap-details-button${count ? " has-count" : ""}" type="button" data-recap-action="detail"
             aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}${count}</button>
-          <button class="recap-button" type="button" data-recap-action="share">${e(t("recap.share"))}</button>
-        </div><p class="recap-share-status" data-recap-share-status role="status"></p></div>
+          <button class="recap-button" type="button" data-recap-action="share" aria-haspopup="dialog">${e(t("recap.share"))}</button>
+        </div></div>
         <section class="recap-detail" id="${detailId}"${detailOpen ? "" : " hidden"}><h4>${e(t(detailTitle))}</h4>${detail}
           <button class="recap-button" type="button" data-recap-action="close-detail">${e(t("action.close"))}</button></section>
       </article>`;
@@ -505,6 +526,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
 
 export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onPresented }) {
   const body = dialog.querySelector(".recap-dialog-body");
+  const title = dialog.querySelector(".recap-dialog-label");
   const intro = dialog.querySelector(".recap-intro");
   const introText = dialog.querySelector(".recap-intro-text");
   const stats = dialog.querySelector("#annualRecapDialogStats");
@@ -529,7 +551,7 @@ export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onP
     current.step++;
     body.scrollTop = 0;
     render();
-    if (current.step === 2) body.focus({ preventScroll: true });
+    if (current.step === 2) title.focus({ preventScroll: true });
   });
   retry.addEventListener("click", () => { if (current?.error) void fetchRecap(current); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) presented(); });
