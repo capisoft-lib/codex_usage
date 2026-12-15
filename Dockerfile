@@ -42,6 +42,7 @@ COPY --chown=node:node sites-hub/drizzle ./sites-hub/drizzle
 # Both entrypoints import shared modules from the source layout. Keep the full
 # module set so headless agents do not lose transitive imports as features grow.
 COPY --from=ui-build --chown=node:node /build/dist/dashboard/*.js ./public/
+COPY --from=ui-build --chown=node:node /build/dist/dashboard/*-LICENSE.txt ./public/
 
 RUN mkdir -p /app-cache /codex-data/sessions /codex-data/archived_sessions \
     && touch /codex-data/session_index.jsonl \
