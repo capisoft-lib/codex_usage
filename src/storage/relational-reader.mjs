@@ -39,6 +39,51 @@ const call = `json_object('timestamp',c.timestamp,'turnId',c.turn_id,'model',c.m
 const turn = `json_object('id',t.id,'startedAt',t.started_at,'completedAt',t.completed_at,'durationMs',t.duration_ms,
   'model',t.model,'effort',t.effort,'serviceTier',t.service_tier,'calls',t.calls,'usage',json(${usage("t")}))`;
 
+async function readRecapSlices(database, owner, lower, upper, consume) {
+  const bounds = await database.prepare(`SELECT
+    min((SELECT timestamp_ms FROM usage_calls WHERE node_id=n.id AND timestamp_ms BETWEEN ? AND ?
+      ORDER BY timestamp_ms LIMIT 1)) AS first,
+    max((SELECT timestamp_ms FROM usage_calls WHERE node_id=n.id AND timestamp_ms BETWEEN ? AND ?
+      ORDER BY timestamp_ms DESC LIMIT 1)) AS last
+    FROM mesh_nodes n WHERE n.owner_id=? AND n.revoked_at IS NULL`).bind(lower, upper, lower, upper, owner).first();
+  if (bounds?.first == null || bounds.last == null) return;
+  // Bound the amount of call history each statement groups. Drive the scan by
+  // owner and the node/time index, then look up only the matched sessions.
+  const query = `WITH grouped AS MATERIALIZED (
+    SELECT c.node_id,c.session_id,CAST(c.timestamp_ms/${DAY_MS} AS INTEGER) AS day,c.model,
+      count(*) AS calls,sum(c.input_tokens) AS inputTokens,sum(c.cached_input_tokens) AS cachedInputTokens,
+      sum(c.output_tokens) AS outputTokens,sum(c.total_tokens) AS totalTokens
+    FROM mesh_nodes n CROSS JOIN usage_calls c INDEXED BY usage_calls_node_time
+    WHERE n.owner_id=? AND n.revoked_at IS NULL AND c.node_id=n.id AND c.timestamp_ms BETWEEN ? AND ?
+    GROUP BY c.node_id,c.session_id,day,c.model
+  )
+  SELECT g.*,json_extract(s.snapshot_json,'$.cwd') AS cwd,
+    json_extract(s.snapshot_json,'$.projectName') AS projectName,
+    json_extract(s.snapshot_json,'$.projectGitHubUrl') AS projectGitHubUrl
+  FROM grouped g JOIN mesh_sessions s ON s.node_id=g.node_id AND s.session_id=g.session_id
+  ORDER BY g.node_id,g.session_id`;
+  const measurements = ["inputTokens", "cachedInputTokens", "outputTokens", "totalTokens"];
+  for (let start = bounds.first; start <= bounds.last; start += 14 * DAY_MS) {
+    const end = Math.min(bounds.last, start + 14 * DAY_MS - 1);
+    const result = await database.prepare(query).bind(owner, start, end).all();
+    let nodeId, sessionId, session;
+    for (const row of result.results || []) {
+      if (row.node_id !== nodeId || row.session_id !== sessionId) {
+        if (session) await consume({ node_id: nodeId, session_id: sessionId, snapshot_json: JSON.stringify(session) });
+        ({ node_id: nodeId, session_id: sessionId } = row);
+        session = { id: sessionId, cwd: row.cwd, projectName: row.projectName, projectGitHubUrl: row.projectGitHubUrl, calls: [] };
+      }
+      session.calls.push({
+        timestamp: new Date(row.day * DAY_MS).toISOString(),
+        model: row.model,
+        _count: row.calls,
+        _totals: Object.fromEntries(measurements.map(key => [key, row[key]])),
+      });
+    }
+    if (session) await consume({ node_id: nodeId, session_id: sessionId, snapshot_json: JSON.stringify(session) });
+  }
+}
+
 export async function readSessionSlices(
   database,
   owner,
@@ -57,6 +102,7 @@ export async function readSessionSlices(
   const upper = Number.isFinite(Date.parse(to))
     ? Date.parse(to)
     : 8640000000000000;
+  if (options.recap) return readRecapSlices(database, owner, lower, upper, consume);
   const range = `(c.timestamp_ms BETWEEN ${lower} AND ${upper}${includeInvalid ? " OR c.timestamp_ms IS NULL" : ""})`;
   const model = !options.callTimes && options.model && options.model !== "all" ? options.model : null;
   // Totals plus per-call context bands retain prices, including historical day,
@@ -86,21 +132,16 @@ export async function readSessionSlices(
     (c.cache_write_input_tokens IS NULL),(coalesce(c.cache_write_input_tokens,0)>0),
     (c.input_tokens>c.cached_input_tokens),(c.input_tokens-c.cached_input_tokens-coalesce(c.cache_write_input_tokens,0)>0),(c.output_tokens>0),
     CASE WHEN ${invalid} THEN c.ordinal ELSE -1 END`;
-  // The recap needs totals per UTC day and model, without pricing bands or turns.
-  const groupBy = options.recap ? "date(c.timestamp_ms/1000,'unixepoch'),c.model" : `${dailyGroupBy},${segment}`;
+  const groupBy = `${dailyGroupBy},${segment}`;
   const aggregateUsage = `json_patch(json_object('inputTokens',AVG(c.input_tokens),'cachedInputTokens',AVG(c.cached_input_tokens),
     'outputTokens',AVG(c.output_tokens),'reasoningOutputTokens',AVG(c.reasoning_output_tokens),'totalTokens',AVG(c.total_tokens)),
     CASE WHEN c.cache_write_input_tokens IS NULL THEN '{}' ELSE json_object('cacheWriteInputTokens',AVG(c.cache_write_input_tokens)) END)`;
-  const groupedCall = options.recap
-    ? `json_object('_count',COUNT(*),'timestamp',MAX(c.timestamp),'model',c.model,'_totals',
-        json_object('inputTokens',SUM(c.input_tokens),'cachedInputTokens',SUM(c.cached_input_tokens),
-          'outputTokens',SUM(c.output_tokens),'totalTokens',SUM(c.total_tokens)))`
-    : `json_object('_count',COUNT(*),'timestamp',MAX(c.timestamp),'model',c.model,'effort',c.effort,'serviceTier',c.service_tier,'usage',json(${aggregateUsage}),
-      '_totals',json(${aggregateUsage.replaceAll("AVG(", "SUM(")}))`;
+  const groupedCall = `json_object('_count',COUNT(*),'timestamp',MAX(c.timestamp),'model',c.model,'effort',c.effort,'serviceTier',c.service_tier,'usage',json(${aggregateUsage}),
+    '_totals',json(${aggregateUsage.replaceAll("AVG(", "SUM(")}))`;
   const groupedTurn = `json_object('_count',COUNT(*),'startedAt',MAX(t.started_at),'model',t.model,'durationMs',SUM(t.duration_ms))`;
   const now = new Date();
   const cutoff = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const useRollups = options.aggregate && !options.recap && !options.callTimes && !includeInvalid && options.rollups !== false && database.batch && lower < cutoff && upper-lower >= DAY_MS;
+  const useRollups = options.aggregate && !options.callTimes && !includeInvalid && options.rollups !== false && database.batch && lower < cutoff && upper-lower >= DAY_MS;
   const signature = `v1_${thresholds.join('_')}`;
   let eligible = '';
   if (useRollups) {
@@ -124,10 +165,7 @@ export async function readSessionSlices(
     AND (t.started_ms BETWEEN ${lower} AND ${upper}${includeInvalid ? " OR t.started_ms IS NULL" : ""})
     ${rawOnly('t','t.started_ms')} ${model ? "AND t.model=?" : ""} ${options.aggregate ? "GROUP BY t.model" : ''} ORDER BY sort_ordinal))`;
   const models = `(SELECT json_group_array(model) FROM usage_session_models m WHERE m.node_id=s.node_id AND m.session_id=s.session_id)`;
-  const projection = options.recap ? `json_object(
-      'cwd',json_extract(s.snapshot_json,'$.cwd'),'projectName',json_extract(s.snapshot_json,'$.projectName'),
-      'projectGitHubUrl',json_extract(s.snapshot_json,'$.projectGitHubUrl'),'calls',json(${calls}))`
-    : options.callTimes ? `json_patch(s.snapshot_json,json_object('_callTimes',json((
+  const projection = options.callTimes ? `json_patch(s.snapshot_json,json_object('_callTimes',json((
     SELECT json_group_array(DISTINCT c.timestamp_ms) FROM usage_calls c
     WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range}))))` : callsOnly
     ? `json_object('calls',json(${calls}))`

@@ -37,3 +37,15 @@ test("counts UTC days, grouped calls and tokens within the selected edition", ()
   assert.doesNotMatch(JSON.stringify(body), /Private title|\/private/);
   assert.throws(() => createPageData({}, { view: "statistics", year: 2025 }, new Date("2024-12-12Z")));
 });
+
+test("date slices contribute to the same conversation without dropping calls", () => {
+  const builder = createPageData({}, { view: "statistics", year: 2026 }, new Date("2026-12-15T12:00:00Z"));
+  builder.add({ id: "shared", nodeId: "a", projectName: "Alpha", calls: [{ timestamp: "2026-06-24T00:00:00Z", model: "m1" }] });
+  builder.add({ id: "shared", nodeId: "a", projectName: "Alpha", calls: [{ timestamp: "2026-10-25T00:00:00Z", model: "m2", _count: 2 }] });
+  builder.add({ id: "shared", nodeId: "b", projectName: "Alpha", calls: [{ timestamp: "2026-11-25T00:00:00Z", model: "m2" }] });
+  const recap = builder.finish().pageData.recap;
+  assert.equal(recap.conversations, 2);
+  assert.equal(recap.calls, 4);
+  assert.deepEqual(recap.projects, [{ name: "Alpha", calls: 4, conversations: 2 }]);
+  assert.equal(recap.months[9].calls, 2);
+});

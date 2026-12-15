@@ -3,7 +3,7 @@ const terms = [
   "recap.models", "recap.peak", "recap.summary", "recap.activityTitle", "recap.activeDays", "recap.streak",
   "recap.rhythm", "recap.dailyAverage", "recap.daysBetween", "recap.noCalls", "recap.outside", "recap.weekdays",
   "recap.projectTitle", "recap.part", "recap.allProjects", "recap.modelTitle", "recap.allModels", "recap.peakTitle",
-  "recap.byMonth", "recap.month", "recap.partial", "recap.monthChange", "recap.shareTitle", "recap.includeProject",
+  "recap.byMonth", "recap.month", "recap.partial", "recap.yearShare", "recap.shareTitle", "recap.includeProject",
   "recap.download", "recap.full", "recap.cachedShare", "recap.previous", "recap.next", "recap.progress", "recap.restart",
 ];
 const messages = {
@@ -11,55 +11,55 @@ const messages = {
     "Activité", "Modèles", "Mois record", "Récap", "Ton année en un chiffre", "Jours actifs", "{n} jours d’affilée pour ta meilleure série.",
     "Voir mon rythme", "Appels par jour actif", "Jours du premier au dernier appel", "Sans appel", "Hors période", "Jours actifs par jour de la semaine",
     "Ton projet de l’année", "Part des appels", "Voir tous les projets", "Ton modèle de prédilection", "Voir tous les modèles", "Ton mois le plus intense",
-    "Voir mois par mois", "Mois", "Mois partiel", "{n} par rapport à {month}", "Ton récap à partager", "Afficher mon projet principal",
+    "Voir mois par mois", "Mois", "Mois partiel", "{n} des appels enregistrés cette année", "Ton récap à partager", "Afficher mon projet principal",
     "Télécharger l’image", "Voir le bilan complet", "Part des tokens d’entrée en cache", "Précédent", "Suivant", "Carte {n} sur {total}", "Revoir"],
   en: ["Statistics", "Year", "My year with Codex", "Calls recorded from {start} to {end} (UTC)", "No calls were recorded for this year.",
     "Activity", "Models", "Peak month", "Recap", "Your year in one number", "Active days", "{n} days in your longest streak.",
     "See my activity", "Calls per active day", "Days from first to last call", "No calls", "Outside range", "Active days by weekday",
     "Your top project", "Share of calls", "See all projects", "Your most-used model", "See all models", "Your busiest month",
-    "See month by month", "Month", "Partial month", "{n} compared with {month}", "Your recap to share", "Include my top project",
+    "See month by month", "Month", "Partial month", "{n} of recorded calls this year", "Your recap to share", "Include my top project",
     "Download image", "See full summary", "Share of input tokens read from cache", "Previous", "Next", "Card {n} of {total}", "Start again"],
   de: ["Statistiken", "Jahr", "Mein Jahr mit Codex", "Erfasste Aufrufe vom {start} bis {end} (UTC)", "Für dieses Jahr wurden keine Aufrufe erfasst.",
     "Aktivität", "Modelle", "Rekordmonat", "Rückblick", "Dein Jahr in einer Zahl", "Aktive Tage", "{n} Tage in Folge in deiner längsten Serie.",
     "Meine Aktivität ansehen", "Aufrufe pro aktivem Tag", "Tage vom ersten bis zum letzten Aufruf", "Keine Aufrufe", "Außerhalb des Zeitraums", "Aktive Tage nach Wochentag",
     "Dein meistgenutztes Projekt", "Anteil der Aufrufe", "Alle Projekte anzeigen", "Dein meistgenutztes Modell", "Alle Modelle anzeigen", "Dein aktivster Monat",
-    "Monate anzeigen", "Monat", "Unvollständiger Monat", "{n} im Vergleich zu {month}", "Dein Rückblick zum Teilen", "Mein Top-Projekt anzeigen",
+    "Monate anzeigen", "Monat", "Unvollständiger Monat", "{n} der erfassten Aufrufe in diesem Jahr", "Dein Rückblick zum Teilen", "Mein Top-Projekt anzeigen",
     "Bild herunterladen", "Gesamte Übersicht anzeigen", "Anteil der Eingabetokens aus dem Cache", "Zurück", "Weiter", "Karte {n} von {total}", "Erneut ansehen"],
   es: ["Estadísticas", "Año", "Mi año con Codex", "Llamadas registradas del {start} al {end} (UTC)", "No se registraron llamadas este año.",
     "Actividad", "Modelos", "Mes récord", "Resumen", "Tu año en una cifra", "Días activos", "{n} días seguidos en tu mejor racha.",
     "Ver mi actividad", "Llamadas por día activo", "Días entre la primera y la última llamada", "Sin llamadas", "Fuera del periodo", "Días activos por día de la semana",
     "Tu proyecto más usado", "Porcentaje de llamadas", "Ver todos los proyectos", "Tu modelo más usado", "Ver todos los modelos", "Tu mes más activo",
-    "Ver mes a mes", "Mes", "Mes parcial", "{n} respecto a {month}", "Tu resumen para compartir", "Incluir mi proyecto principal",
+    "Ver mes a mes", "Mes", "Mes parcial", "{n} de las llamadas registradas este año", "Tu resumen para compartir", "Incluir mi proyecto principal",
     "Descargar imagen", "Ver resumen completo", "Porcentaje de tokens de entrada en caché", "Anterior", "Siguiente", "Tarjeta {n} de {total}", "Volver a ver"],
   it: ["Statistiche", "Anno", "Il mio anno con Codex", "Chiamate registrate dal {start} al {end} (UTC)", "Nessuna chiamata registrata per quest’anno.",
     "Attività", "Modelli", "Mese record", "Riepilogo", "Il tuo anno in un numero", "Giorni attivi", "{n} giorni consecutivi nella tua serie migliore.",
     "Vedi la mia attività", "Chiamate per giorno attivo", "Giorni dalla prima all’ultima chiamata", "Nessuna chiamata", "Fuori periodo", "Giorni attivi per giorno della settimana",
     "Il tuo progetto più usato", "Percentuale di chiamate", "Vedi tutti i progetti", "Il tuo modello più usato", "Vedi tutti i modelli", "Il tuo mese più attivo",
-    "Vedi mese per mese", "Mese", "Mese parziale", "{n} rispetto a {month}", "Il tuo riepilogo da condividere", "Includi il mio progetto principale",
+    "Vedi mese per mese", "Mese", "Mese parziale", "{n} delle chiamate registrate quest’anno", "Il tuo riepilogo da condividere", "Includi il mio progetto principale",
     "Scarica immagine", "Vedi il riepilogo completo", "Percentuale di token di input in cache", "Indietro", "Avanti", "Scheda {n} di {total}", "Ricomincia"],
   pt: ["Estatísticas", "Ano", "O meu ano com o Codex", "Chamadas registadas de {start} a {end} (UTC)", "Não há chamadas registadas neste ano.",
     "Atividade", "Modelos", "Mês recorde", "Resumo", "O teu ano num número", "Dias ativos", "{n} dias consecutivos na tua melhor série.",
     "Ver a minha atividade", "Chamadas por dia ativo", "Dias entre a primeira e a última chamada", "Sem chamadas", "Fora do período", "Dias ativos por dia da semana",
     "O teu projeto mais utilizado", "Percentagem de chamadas", "Ver todos os projetos", "O teu modelo mais utilizado", "Ver todos os modelos", "O teu mês mais ativo",
-    "Ver mês a mês", "Mês", "Mês parcial", "{n} face a {month}", "O teu resumo para partilhar", "Incluir o meu projeto principal",
+    "Ver mês a mês", "Mês", "Mês parcial", "{n} das chamadas registadas neste ano", "O teu resumo para partilhar", "Incluir o meu projeto principal",
     "Descarregar imagem", "Ver resumo completo", "Percentagem de tokens de entrada em cache", "Anterior", "Seguinte", "Cartão {n} de {total}", "Rever"],
   ja: ["統計", "年", "Codex と過ごした一年", "{start} から {end} までに記録された呼び出し（UTC）", "この年に記録された呼び出しはありません。",
     "アクティビティ", "モデル", "最多の月", "まとめ", "数字で見る一年", "利用日数", "最長連続利用は {n} 日。",
     "利用状況を見る", "利用日あたりの呼び出し数", "最初から最後の呼び出しまでの日数", "呼び出しなし", "期間外", "曜日別の利用日数",
     "最も利用したプロジェクト", "呼び出しの割合", "全プロジェクトを見る", "最も利用したモデル", "全モデルを見る", "最も利用した月",
-    "月別の詳細を見る", "月", "月の一部", "{month} と比較して {n}", "共有用のまとめ", "最多利用プロジェクトを表示",
+    "月別の詳細を見る", "月", "月の一部", "今年の記録済み呼び出しの {n}", "共有用のまとめ", "最多利用プロジェクトを表示",
     "画像をダウンロード", "詳細を見る", "キャッシュから読み込まれた入力トークンの割合", "前へ", "次へ", "{total} 枚中 {n} 枚目", "最初から見る"],
   ru: ["Статистика", "Год", "Мой год с Codex", "Вызовы с {start} по {end} (UTC)", "За этот год вызовы не зарегистрированы.",
     "Активность", "Модели", "Месяц-рекорд", "Итоги", "Твой год в одном числе", "Активные дни", "{n} дней подряд в самой длинной серии.",
     "Моя активность", "Вызовов на активный день", "Дней с первого до последнего вызова", "Нет вызовов", "Вне периода", "Активные дни по дням недели",
     "Твой главный проект", "Доля вызовов", "Все проекты", "Твоя самая популярная модель", "Все модели", "Твой самый активный месяц",
-    "Посмотреть по месяцам", "Месяц", "Неполный месяц", "{n} по сравнению с {month}", "Твои итоги для публикации", "Добавить мой главный проект",
+    "Посмотреть по месяцам", "Месяц", "Неполный месяц", "{n} всех вызовов за этот год", "Твои итоги для публикации", "Добавить мой главный проект",
     "Скачать изображение", "Все итоги", "Доля входных токенов из кэша", "Назад", "Далее", "Карточка {n} из {total}", "Посмотреть снова"],
   zh: ["统计", "年份", "我的 Codex 年度回顾", "{start} 至 {end} 记录的调用（UTC）", "这一年没有记录到调用。",
     "活动", "模型", "高峰月份", "回顾", "用一个数字回顾这一年", "活跃天数", "最长连续活跃 {n} 天。",
     "查看我的活动", "每个活跃日的调用数", "从首次到末次调用的天数", "没有调用", "不在统计期间", "各星期几的活跃天数",
     "你最常用的项目", "调用占比", "查看所有项目", "你最常用的模型", "查看所有模型", "你最活跃的月份",
-    "查看逐月统计", "月份", "部分月份", "较 {month} 变化 {n}", "分享你的年度回顾", "显示我的主要项目",
+    "查看逐月统计", "月份", "部分月份", "占今年已记录调用的 {n}", "分享你的年度回顾", "显示我的主要项目",
     "下载图片", "查看完整统计", "从缓存读取的输入令牌占比", "上一张", "下一张", "第 {n} 张，共 {total} 张", "重新查看"],
 };
 const shortNav = { fr: "Stats", en: "Stats", de: "Statistik", es: "Estadíst.", it: "Statistiche", pt: "Estatíst.", ja: "統計", ru: "Стат.", zh: "统计" };
@@ -67,39 +67,52 @@ const introTerms = [
   "recap.privacyTitle", "recap.privacyCopy", "recap.newYear", "recap.thanks", "recap.open", "recap.replay",
   "recap.loading", "recap.ready", "recap.retry", "recap.introStep",
 ];
+const resetLabels = {
+  fr: ["Réinitialiser l’introduction", "L’introduction réapparaîtra à la prochaine ouverture."],
+  en: ["Reset the introduction", "The introduction will appear the next time you open the dashboard."],
+  de: ["Einführung zurücksetzen", "Die Einführung erscheint beim nächsten Öffnen des Dashboards."],
+  es: ["Restablecer la introducción", "La introducción aparecerá cuando vuelvas a abrir el panel."],
+  it: ["Ripristina l’introduzione", "L’introduzione apparirà alla prossima apertura della dashboard."],
+  pt: ["Repor a introdução", "A introdução aparecerá quando voltares a abrir o painel."],
+  ja: ["紹介をリセット", "次にダッシュボードを開くと紹介が表示されます。"],
+  ru: ["Сбросить вступление", "Вступление появится при следующем открытии панели."],
+  zh: ["重置介绍", "下次打开仪表板时会再次显示介绍。"],
+};
 const introMessages = {
   fr: ["Vos statistiques restent privées", "Nous avons préparé un récapitulatif de votre utilisation de Codex. Il est accessible dans votre tableau de bord privé.",
-    "Bonne année !", "Merci d’utiliser Local Usage. Votre confiance nous touche et nous sommes heureux de vous accompagner dans votre travail avec Codex.",
+    "Bonne année !", "Merci d’utiliser Codex Usage. Votre confiance nous touche et nous sommes heureux de vous accompagner dans votre travail avec Codex.",
     "Voir les statistiques", "Revoir l’introduction", "Préparation des statistiques…", "Statistiques prêtes", "Réessayer", "Étape {n} sur 2"],
   en: ["Your stats stay private", "We prepared a recap of how you used Codex. You can find it in your private dashboard.",
-    "Happy New Year!", "Thank you for using Local Usage. We’re grateful for your trust and glad to be part of how you work with Codex.",
+    "Happy New Year!", "Thank you for using Codex Usage. We’re grateful for your trust and glad to be part of how you work with Codex.",
     "See my stats", "Replay the introduction", "Preparing your stats…", "Your stats are ready", "Try again", "Step {n} of 2"],
   de: ["Deine Statistiken bleiben privat", "Wir haben deine Codex-Nutzung zusammengefasst. Den Rückblick findest du in deinem privaten Dashboard.",
-    "Frohes neues Jahr!", "Danke, dass du Local Usage nutzt. Dein Vertrauen bedeutet uns viel und wir freuen uns, dich bei der Arbeit mit Codex zu begleiten.",
+    "Frohes neues Jahr!", "Danke, dass du Codex Usage nutzt. Dein Vertrauen bedeutet uns viel und wir freuen uns, dich bei der Arbeit mit Codex zu begleiten.",
     "Statistiken ansehen", "Einführung erneut ansehen", "Statistiken werden vorbereitet…", "Statistiken sind bereit", "Erneut versuchen", "Schritt {n} von 2"],
   es: ["Tus estadísticas son privadas", "Hemos preparado un resumen de tu uso de Codex. Puedes consultarlo en tu panel privado.",
-    "¡Feliz Año Nuevo!", "Gracias por usar Local Usage. Agradecemos tu confianza y nos alegra acompañarte en tu trabajo con Codex.",
+    "¡Feliz Año Nuevo!", "Gracias por usar Codex Usage. Agradecemos tu confianza y nos alegra acompañarte en tu trabajo con Codex.",
     "Ver estadísticas", "Volver a ver la introducción", "Preparando tus estadísticas…", "Estadísticas listas", "Reintentar", "Paso {n} de 2"],
   it: ["Le tue statistiche restano private", "Abbiamo preparato un riepilogo di come usi Codex. Lo trovi nella tua dashboard privata.",
-    "Buon anno!", "Grazie per usare Local Usage. Apprezziamo la tua fiducia e siamo felici di accompagnarti nel lavoro con Codex.",
+    "Buon anno!", "Grazie per usare Codex Usage. Apprezziamo la tua fiducia e siamo felici di accompagnarti nel lavoro con Codex.",
     "Vedi le statistiche", "Rivedi l’introduzione", "Preparazione delle statistiche…", "Statistiche pronte", "Riprova", "Passaggio {n} di 2"],
   pt: ["As tuas estatísticas continuam privadas", "Preparámos um resumo da tua utilização do Codex. Podes consultá-lo no teu painel privado.",
-    "Feliz Ano Novo!", "Obrigado por utilizares o Local Usage. Agradecemos a tua confiança e é um prazer acompanhar o teu trabalho com o Codex.",
+    "Feliz Ano Novo!", "Obrigado por utilizares o Codex Usage. Agradecemos a tua confiança e é um prazer acompanhar o teu trabalho com o Codex.",
     "Ver estatísticas", "Rever a introdução", "A preparar as tuas estatísticas…", "Estatísticas prontas", "Tentar novamente", "Passo {n} de 2"],
   ja: ["統計情報は非公開です", "Codex の利用状況をまとめました。ご自身の非公開ダッシュボードでご覧いただけます。",
-    "明けましておめでとうございます！", "Local Usage をご利用いただきありがとうございます。ご信頼に感謝し、Codex でのお仕事をお手伝いできることをうれしく思います。",
+    "明けましておめでとうございます！", "Codex Usage をご利用いただきありがとうございます。ご信頼に感謝し、Codex でのお仕事をお手伝いできることをうれしく思います。",
     "統計を見る", "紹介をもう一度見る", "統計を準備しています…", "統計の準備ができました", "再試行", "ステップ {n}/2"],
   ru: ["Твоя статистика остаётся приватной", "Мы подготовили итоги твоей работы с Codex. Они доступны в твоей приватной панели.",
-    "С Новым годом!", "Спасибо, что пользуешься Local Usage. Мы ценим твоё доверие и рады помогать тебе в работе с Codex.",
+    "С Новым годом!", "Спасибо, что пользуешься Codex Usage. Мы ценим твоё доверие и рады помогать тебе в работе с Codex.",
     "Посмотреть статистику", "Повторить вступление", "Готовим статистику…", "Статистика готова", "Попробовать снова", "Шаг {n} из 2"],
   zh: ["你的统计数据始终私密", "我们为你准备了 Codex 使用情况回顾。你可以在自己的私人仪表板中查看。",
-    "新年快乐！", "感谢你使用 Local Usage。感谢你的信任，也很高兴能陪伴你使用 Codex 工作。",
+    "新年快乐！", "感谢你使用 Codex Usage。感谢你的信任，也很高兴能陪伴你使用 Codex 工作。",
     "查看统计", "重看介绍", "正在准备统计数据…", "统计数据已准备好", "重试", "第 {n} 步，共 2 步"],
 };
 export const RECAP_I18N = Object.fromEntries(Object.entries(messages).map(([language, labels]) => [
   language, {
     ...Object.fromEntries(terms.map((key, i) => [key, labels[i]])),
     ...Object.fromEntries(introTerms.map((key, i) => [key, introMessages[language][i]])),
+    "recap.reset": resetLabels[language][0],
+    "recap.resetDone": resetLabels[language][1],
     "nav.statisticsShort": shortNav[language],
   },
 ]));
@@ -154,7 +167,7 @@ function saveShareCard(lines, period, title, filename, project) {
   });
 }
 
-export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null }) {
+export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null, onReset = null }) {
   let input;
   let chapter = 0;
   let shown;
@@ -201,6 +214,10 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     if (action === "chapter") chapter = Number(index);
     if (action === "replay") {
       onReplay?.(input.year, button);
+      return;
+    }
+    if (action === "reset") {
+      onReset?.(input.year, button);
       return;
     }
     if (action === "detail") {
@@ -304,6 +321,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
           `<strong>${e(callShare(project.calls))}</strong> ${e(t("recap.part"))}`, e(t("kpi.conversations", { n: number.format(project.conversations) }))),
         graphic: `<ol class="recap-rank">${rank}</ol>`,
         detailLabel: "recap.allProjects",
+        detailCount: number.format(recap.projects.length),
         detailTitle: "nav.projects",
         detail: table(["table.project", "table.calls", "recap.part"], recap.projects.map(entry =>
           [entry.name, t("kpi.conversations", { n: number.format(entry.conversations) }), number.format(entry.calls), callShare(entry.calls)])),
@@ -322,15 +340,9 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
       };
     }
     if (chapter === 3) {
-      const previous = recap.months[peak.month - 1];
-      const change = peak.status === "covered" && previous?.status === "covered" && previous.calls
-        ? t("recap.monthChange", {
-          n: new Intl.NumberFormat(locale, { style: "percent", signDisplay: "exceptZero" }).format(peak.calls / previous.calls - 1),
-          month: monthName(previous.month),
-        }) : "";
       return {
         lead: heading("recap.peakTitle", e(monthName(peak.month)),
-          `<strong>${number.format(peak.calls)}</strong> ${e(t("table.calls"))}`, e(change)),
+          `<strong>${number.format(peak.calls)}</strong> ${e(t("table.calls"))}`, e(t("recap.yearShare", { n: callShare(peak.calls) }))),
         graphic: `<div class="recap-bars" aria-hidden="true">${recap.months.map(entry => `<div${entry === peak ? ' class="is-peak"' : ""}>
           <div><i data-recap-height="${part(entry.calls, peak.calls) * 100}"></i></div><span>${e(monthName(entry.month, "narrow"))}</span></div>`).join("")}</div>`,
         detailLabel: "recap.byMonth",
@@ -365,21 +377,23 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     const period = recap?.calls ? coveredPeriod(recap, locale) : "";
     const picker = showPicker ? `<label>${e(t("recap.year"))}<select data-recap-year>${years.map(item => `<option${item === year ? " selected" : ""}>${item}</option>`).join("")}</select></label>` : "";
     const replay = onReplay ? `<button class="recap-button" type="button" data-recap-action="replay">${e(t("recap.replay"))}</button>` : "";
+    const reset = onReset ? `<button class="recap-button" type="button" data-recap-action="reset">${e(t("recap.reset"))}</button>` : "";
     let content = `<div class="recap-header"><div><h2>${e(t("recap.title"))}</h2>${period ? `<p>${e(period)}</p>` : ""}</div>
-      <div class="recap-header-actions">${picker}${replay}</div></div>`;
+      <div class="recap-header-actions">${picker}${replay}${reset}</div></div>`;
     if (loading || error || !recap?.calls) {
       content += `<p class="recap-status panel" role="${error ? "alert" : "status"}">${loading ? spinner() : ""}${e(error || t(loading ? "recap.loading" : "recap.empty"))}</p>`;
       root.innerHTML = content;
       return;
     }
-    const { lead, graphic, detailLabel, detailTitle = detailLabel, detail } = story(recap, locale);
+    const { lead, graphic, detailLabel, detailTitle = detailLabel, detailCount, detail } = story(recap, locale);
+    const count = detailCount ? ` <span class="recap-count">${e(detailCount)}</span>` : "";
     const detailOpen = expanded.has(chapter);
     const step = (index, label) => `<button type="button" class="recap-button recap-step-button" data-recap-action="chapter" data-index="${index}">${e(t(label))}</button>`;
     content += `<nav class="recap-progress" aria-label="${e(t("recap.title"))}">${storyLabels.map((label, index) =>
       `<button type="button" data-recap-action="chapter" data-index="${index}"${index === chapter ? ' aria-current="step"' : ""}>${e(t(label))}</button>`).join("")}</nav>
       <article class="recap-story recap-${themes[chapter]}">${lead}
-        <div class="recap-graphic">${graphic}<button class="recap-button recap-details-button" type="button" data-recap-action="detail"
-          aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}</button></div>
+        <div class="recap-graphic">${graphic}<button class="recap-button recap-details-button${count ? " has-count" : ""}" type="button" data-recap-action="detail"
+          aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}${count}</button></div>
         <section class="recap-detail" id="${detailId}"${detailOpen ? "" : " hidden"}><h4>${e(t(detailTitle))}</h4>${detail}
           <button class="recap-button" type="button" data-recap-action="close-detail">${e(t("action.close"))}</button></section>
       </article><div class="recap-controls">${chapter ? step(chapter - 1, "recap.previous") : "<span></span>"}
@@ -423,10 +437,11 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
 export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onPresented }) {
   const body = dialog.querySelector(".recap-dialog-body");
   const intro = dialog.querySelector(".recap-intro");
+  const introText = dialog.querySelector(".recap-intro-text");
   const stats = dialog.querySelector("#annualRecapDialogStats");
   const status = dialog.querySelector(".recap-dialog-status");
   const primary = dialog.querySelector(".recap-dialog-primary");
-  const header = dialog.querySelector(".recap-dialog-header h2");
+  const retry = dialog.querySelector(".recap-dialog-retry");
   let view;
   let current;
   let presentation = 0;
@@ -439,16 +454,13 @@ export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onP
     current = null;
   });
   primary.addEventListener("click", () => {
-    if (!current) return;
-    if (current.step < 2) {
-      current.step++;
-      body.scrollTop = 0;
-      render();
-      return;
-    }
-    if (current.error) fetchRecap(current);
-    else dialog.close();
+    if (!current || current.step >= 2) return;
+    current.step++;
+    body.scrollTop = 0;
+    render();
+    if (current.step === 2) body.focus({ preventScroll: true });
   });
+  retry.addEventListener("click", () => { if (current?.error) void fetchRecap(current); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) presented(); });
 
   function presented() {
@@ -475,22 +487,24 @@ export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onP
   function render() {
     const { step, year, source, locale, recap, error, loading } = current;
     const displayingStats = step === 2;
-    header.textContent = t("recap.title");
     intro.hidden = displayingStats;
     stats.hidden = !displayingStats;
+    retry.hidden = !displayingStats || !error;
     if (displayingStats) {
       view ??= createAnnualRecapView(stats, { t, escapeHtml: e });
       view.update({ recap, error, loading, year, source, locale, minYear: year, maxYear: year, showPicker: false, presentation });
     } else {
-      const title = step === 0 ? "recap.privacyTitle" : "recap.newYear";
-      const copy = step === 0 ? "recap.privacyCopy" : "recap.thanks";
-      intro.innerHTML = `<p class="recap-intro-step">${e(t("recap.introStep", { n: step + 1 }))}</p>
-        <h3>${e(t(title))}</h3><p class="recap-intro-copy">${e(t(copy))}</p>`;
+      const privacy = step === 0;
+      const title = privacy ? "recap.privacyCopy" : "recap.newYear";
+      const copy = privacy ? `(${t("recap.privacyTitle")})` : t("recap.thanks");
+      intro.classList.toggle("is-privacy", privacy);
+      introText.innerHTML = `<p class="recap-intro-step">${e(t("recap.introStep", { n: step + 1 }))}</p>
+        <h3>${e(t(title))}</h3><p class="${privacy ? "recap-intro-note" : "recap-intro-copy"}">${e(copy)}</p>`;
     }
     status.innerHTML = displayingStats ? "" : loading
       ? `${spinner()}<span>${e(t("recap.loading"))}</span>`
       : e(t(error ? "load.errorToast" : recap?.calls ? "recap.ready" : "recap.empty"));
-    primary.textContent = t(step === 0 ? "recap.next" : step === 1 ? "recap.open" : error ? "recap.retry" : "action.close");
+    primary.textContent = t(step === 0 ? "recap.next" : "recap.open");
   }
 
   return {

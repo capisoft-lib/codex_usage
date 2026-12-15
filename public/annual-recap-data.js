@@ -21,6 +21,7 @@ export function createAnnualRecap(year, range, unknownProject, projectGroups) {
   const projects = new Map();
   const models = new Map();
   const days = new Map();
+  const seenSessions = new Set();
   const usage = Object.fromEntries(USAGE_KEYS.map(key => [key, 0]));
   let calls = 0;
   let conversations = 0;
@@ -43,10 +44,15 @@ export function createAnnualRecap(year, range, unknownProject, projectGroups) {
     const identity = projectIdentity(session, unknownProject, projectGroups);
     const project = projects.get(identity.key) ?? { name: identity.name, calls: 0, conversations: 0 };
     project.calls += sessionCalls;
-    project.conversations++;
+    // The relational reader may send the same conversation in multiple date slices.
+    const sessionKey = session.id && JSON.stringify([session.nodeId || "", session.id]);
+    if (!sessionKey || !seenSessions.has(sessionKey)) {
+      project.conversations++;
+      conversations++;
+      if (sessionKey) seenSessions.add(sessionKey);
+    }
     projects.set(identity.key, project);
     calls += sessionCalls;
-    conversations++;
   }
 
   function finish() {

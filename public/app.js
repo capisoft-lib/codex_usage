@@ -1978,7 +1978,8 @@ function renderAnnualRecap(error = null) {
       state.recapYear = year;
       schedulePageLoad();
     },
-    onReplay: replayAnnualRecap,
+    onReplay: (year, button) => resetAnnualRecap(year, button, true),
+    onReset: (year, button) => resetAnnualRecap(year, button, false),
   });
   const annual = state.data?.requestKey === pageRequestKey() ? state.data : null;
   const first = new Date(annual?.firstSessionAt || NaN).getUTCFullYear();
@@ -2039,7 +2040,9 @@ function recordAnnualRecap({ source, year }) {
   void request.finally(() => pendingRecaps.delete(key));
 }
 
-async function replayAnnualRecap(year, button) {
+const RECAP_NEXT_YEAR_KEY = "codex-usage-recap-next-year";
+
+async function resetAnnualRecap(year, button, replay) {
   if (recapReplayPending || recapDialog?.isOpen()) return;
   const source = state.dataMode;
   const key = `${source}:${year}`;
@@ -2053,7 +2056,13 @@ async function replayAnnualRecap(year, button) {
       try { localStorage.removeItem(`codex-usage-recap-seen:${key}`); } catch { /* A blocked browser store cannot persist the reset. */ }
     }
     recordedRecaps.delete(key);
-    if (state.dataMode === source && state.view === "statistics") openAnnualRecap(year, source);
+    if (replay) {
+      try { localStorage.removeItem(RECAP_NEXT_YEAR_KEY); } catch { /* Replay still opens in the current tab. */ }
+      if (state.dataMode === source && state.view === "statistics") openAnnualRecap(year, source);
+    } else {
+      try { localStorage.setItem(RECAP_NEXT_YEAR_KEY, String(year)); } catch { /* The featured edition still follows the saved account state. */ }
+      toast(t("recap.resetDone"));
+    }
   } catch (error) {
     toast(t("load.error", { error: error.message }));
   } finally { recapReplayPending = button.disabled = false; }
@@ -2064,7 +2073,11 @@ function maybeOpenAnnualRecap() {
   recapAwaitingVisibility = document.hidden;
   if (recapAwaitingVisibility) return;
   const initialView = state.view;
-  const year = featuredRecapYear();
+  let year = featuredRecapYear();
+  try {
+    const nextYear = Number(localStorage.getItem(RECAP_NEXT_YEAR_KEY));
+    if (Number.isInteger(nextYear) && nextYear >= 1970 && nextYear <= new Date().getUTCFullYear()) year = nextYear;
+  } catch { /* The featured year is available without local preferences. */ }
   const source = state.dataMode;
   const key = `${source}:${year}`;
   if (recordedRecaps.has(key)) return;
@@ -2085,6 +2098,7 @@ function maybeOpenAnnualRecap() {
       recapAwaitingVisibility = document.hidden;
       if (!recapAwaitingVisibility && state.dataMode === source && state.view === initialView && !recapReplayPending
         && !document.querySelector("dialog[open]")) {
+        try { localStorage.removeItem(RECAP_NEXT_YEAR_KEY); } catch { /* The account-level marker still prevents another presentation. */ }
         openAnnualRecap(year, source);
       }
     } catch { /* The sidebar remains available if the intro check fails. */ }
