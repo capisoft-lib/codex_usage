@@ -2017,7 +2017,7 @@ async function fetchPage(source, query, cached, force, signal) {
   });
   signal.throwIfAborted();
   const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
-  return { data, etag: response.headers.get("etag") || (response.status === 304 ? cached?.etag : null) };
+  return { data, etag: response.headers?.get("etag") || (response.status === 304 ? cached?.etag : null) };
 }
 
 function cachePage(key, result) {

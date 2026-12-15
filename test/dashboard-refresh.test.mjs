@@ -9,6 +9,7 @@ import { fetchUsage } from '../public/storage-fetch.js';
 const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 const constants = source.slice(source.indexOf("const POLL_INTERVAL_MS"), source.indexOf("const CUSTOM_RANGE_KEY"));
 const loading = source.slice(source.indexOf("function applyUsageData("), source.indexOf("function pageQuery("));
+const pageRequests = source.slice(source.indexOf("async function prepareAnnualRecap("), source.indexOf("function recordAnnualRecap("));
 const polling = source.slice(source.indexOf("\nsetInterval(", source.indexOf("function syncQuotaClock(")));
 
 function dashboard({ mode = "centralized", view = "overview", data = { generatedAt: "initial" }, fetch: fetchImpl } = {}) {
@@ -24,7 +25,13 @@ function dashboard({ mode = "centralized", view = "overview", data = { generated
   const state = { data, dataMode: mode, view };
   const document = { hidden: false, addEventListener: (event, callback) => listeners.set(event, callback) };
   const context = vm.createContext({
-    state, document, Date: ClockDate, locale:()=> 'fr-FR', URL, hydratePage: (data) => data, clearTimeout() {}, pageQuery: () => ({view:state.view, period:state.period}), pageRequestKey: () => `${state.dataMode}:${state.view}:${state.period}`, URLSearchParams, AbortController, weeklyQuotaPeriods, sameQuotaReset,
+    state, document, Date: ClockDate, locale:()=> 'fr-FR', URL, hydratePage: (data) => data, clearTimeout() {},
+    pageQuery: () => state.view === "statistics"
+      ? {view:"statistics", year:2026, projectGroups:[], unknownProject:"projects.unknown"}
+      : {view:state.view, period:state.period},
+    pageRequestKey: () => `${state.dataMode}:${state.view}:${state.period}`,
+    effectiveProjectGroups: () => [],
+    URLSearchParams, AbortController, AbortSignal, weeklyQuotaPeriods, sameQuotaReset,
     fetch: async (url, options) => {
       const normalized = new URL(url, "http://localhost"); normalized.searchParams.delete("query"); requests.push(normalized.pathname + normalized.search);
       return fetchImpl ? fetchImpl(url, requests.length, options) : { ok: true, json: async () => ({ generatedAt: String(now) }) };
@@ -37,11 +44,12 @@ function dashboard({ mode = "centralized", view = "overview", data = { generated
     render: () => renders.push(state.data.generatedAt), toast() {}, t: (key) => key,
   });
   context.fetchDashboardUsage = (url, options) => fetchUsage(url, options, {fetchImpl:context.fetch,delayMs:0});
-  vm.runInContext(`${constants}\n${loading}\n${polling}`, context);
+  vm.runInContext(`${constants}\n${pageRequests}\n${loading}\n${polling}`, context);
   const flush = () => new Promise((resolve) => setImmediate(resolve));
   return {
     state, requests, renders, loadingStates,
     load: (force = false, silent = false) => vm.runInContext(`loadData(${force},${silent})`, context),
+    openRecap: () => vm.runInContext('prepareAnnualRecap({ year: 2026, source: state.dataMode }, new AbortController().signal)', context),
     poll: () => vm.runInContext("pollForNewData()", context),
     async advance(ms) {
       const end = now + ms;
@@ -76,6 +84,22 @@ test("centralized polling keeps rendering new snapshots beyond the former thrott
   await ui.advance(65_000);
   assert.equal(ui.requests.length, 7);
   assert.equal(ui.renders.length, 7);
+});
+
+test("the intro starts the recap request and shares it with the Statistics page", async () => {
+  let finish;
+  const response = new Promise(resolve => { finish = resolve; });
+  const ui = dashboard({ fetch: () => response });
+  const fromDialog = ui.openRecap();
+  assert.equal(ui.requests.length, 1);
+  ui.state.view = "statistics";
+  const fromPage = ui.load();
+  assert.equal(ui.requests.length, 1);
+  const recap = { year: 2026, calls: 5 };
+  finish({ ok: true, json: async () => ({pageOnly: true, pageData: { view:"statistics", recap }}) });
+  assert.deepEqual(await fromDialog, recap);
+  await fromPage;
+  assert.deepEqual(ui.state.data.pageData.recap, recap);
 });
 
 test("quota paints metadata first, reuses unchanged graphs and never requests full usage", async () => {
