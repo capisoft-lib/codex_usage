@@ -167,7 +167,7 @@ function saveShareCard(lines, period, title, filename, project) {
   });
 }
 
-export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null, onReset = null }) {
+export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, onReplay = null, onReset = null, controls = null }) {
   let input;
   let chapter = 0;
   let shown;
@@ -207,7 +207,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     includeProject = event.target.checked;
     root.querySelector("[data-recap-share-project]").hidden = !includeProject;
   });
-  root.addEventListener("click", event => {
+  function handleClick(event) {
     const button = event.target.closest("button[data-recap-action]");
     if (!button) return;
     const { recapAction: action, index } = button.dataset;
@@ -243,7 +243,9 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     }
     render();
     root.querySelector(`[data-recap-action="chapter"][data-index="${chapter}"]:not(.recap-step-button)`)?.focus();
-  });
+  }
+  root.addEventListener("click", handleClick);
+  controls?.addEventListener("click", handleClick);
 
   function coveredPeriod(recap, locale) {
     const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
@@ -381,6 +383,7 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
     let content = `<div class="recap-header"><div><h2>${e(t("recap.title"))}</h2>${period ? `<p>${e(period)}</p>` : ""}</div>
       <div class="recap-header-actions">${picker}${replay}${reset}</div></div>`;
     if (loading || error || !recap?.calls) {
+      if (controls) controls.hidden = true;
       content += `<p class="recap-status panel" role="${error ? "alert" : "status"}">${loading ? spinner() : ""}${e(error || t(loading ? "recap.loading" : "recap.empty"))}</p>`;
       root.innerHTML = content;
       return;
@@ -396,9 +399,14 @@ export function createAnnualRecapView(root, { t, escapeHtml: e, onYearChange, on
           aria-controls="${detailId}" aria-expanded="${detailOpen}">${e(t(detailLabel))}${count}</button></div>
         <section class="recap-detail" id="${detailId}"${detailOpen ? "" : " hidden"}><h4>${e(t(detailTitle))}</h4>${detail}
           <button class="recap-button" type="button" data-recap-action="close-detail">${e(t("action.close"))}</button></section>
-      </article><div class="recap-controls">${chapter ? step(chapter - 1, "recap.previous") : "<span></span>"}
+      </article>`;
+    const navigation = `${chapter ? step(chapter - 1, "recap.previous") : "<span></span>"}
       <span>${e(t("recap.progress", { n: chapter + 1, total: storyLabels.length }))}</span>
-      ${chapter < storyLabels.length - 1 ? step(chapter + 1, "recap.next") : step(0, "recap.restart")}</div>`;
+      ${chapter < storyLabels.length - 1 ? step(chapter + 1, "recap.next") : step(0, "recap.restart")}`;
+    if (controls) {
+      controls.innerHTML = navigation;
+      controls.hidden = false;
+    } else content += `<div class="recap-controls">${navigation}</div>`;
     root.innerHTML = content;
     const projectTitle = root.querySelector(".recap-project .recap-headline");
     if (projectTitle) {
@@ -439,6 +447,8 @@ export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onP
   const intro = dialog.querySelector(".recap-intro");
   const introText = dialog.querySelector(".recap-intro-text");
   const stats = dialog.querySelector("#annualRecapDialogStats");
+  const controls = dialog.querySelector(".recap-controls");
+  const introActions = dialog.querySelector(".recap-intro-actions");
   const status = dialog.querySelector(".recap-dialog-status");
   const primary = dialog.querySelector(".recap-dialog-primary");
   const retry = dialog.querySelector(".recap-dialog-retry");
@@ -488,12 +498,14 @@ export function createAnnualRecapDialog(dialog, { t, escapeHtml: e, prepare, onP
     const { step, year, source, locale, recap, error, loading } = current;
     const displayingStats = step === 2;
     intro.hidden = displayingStats;
+    introActions.hidden = displayingStats;
     stats.hidden = !displayingStats;
     retry.hidden = !displayingStats || !error;
     if (displayingStats) {
-      view ??= createAnnualRecapView(stats, { t, escapeHtml: e });
+      view ??= createAnnualRecapView(stats, { t, escapeHtml: e, controls });
       view.update({ recap, error, loading, year, source, locale, minYear: year, maxYear: year, showPicker: false, presentation });
     } else {
+      controls.hidden = true;
       const privacy = step === 0;
       const title = privacy ? "recap.privacyCopy" : "recap.newYear";
       const copy = privacy ? `(${t("recap.privacyTitle")})` : t("recap.thanks");

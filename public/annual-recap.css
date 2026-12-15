@@ -122,20 +122,22 @@ body:has(.recap-dialog[open]) { overflow: hidden; }
 }
 .recap-dialog::backdrop { background: rgb(5 8 6 / 75%); }
 .recap-dialog [hidden] { display: none !important; }
-.recap-dialog-layout { position: relative; display: grid; grid-template-rows: minmax(0, 1fr);
+.recap-dialog-layout { --recap-inset: clamp(12px, 3.4vw, 26px); position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto;
   min-block-size: calc(var(--recap-base-height) - 2px); max-block-size: calc(var(--recap-height-limit) - 2px); }
 .recap-dialog-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .recap-dialog-close { position: absolute; z-index: 1; inset-block-start: 10px; inset-inline-end: 12px; inline-size: 44px; padding: 0; font-size: 22px; }
 .recap-dialog-body { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-.recap-dialog-body:has(.recap-intro:not([hidden])) {
+.recap-dialog-layout:has(.recap-intro:not([hidden])) {
   background: radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--accent) 15%, var(--surface)), var(--surface) 68%);
 }
 .recap-dialog-body:focus-visible { outline-offset: -3px; }
-.recap-dialog-body .annual-recap { padding: clamp(12px, 3.4vw, 26px); }
+.recap-dialog-body .annual-recap { padding: var(--recap-inset); }
 .recap-dialog-body .recap-header h2 { display: none; }
 .recap-dialog-body .recap-header p { margin-top: 0; padding-inline-end: 42px; }
-.recap-intro-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 23px; }
-.recap-dialog-retry { margin: 0 20px 20px; }
+.recap-dialog-actions { padding: 8px var(--recap-inset) var(--recap-inset); }
+.recap-dialog-actions:not(:has(> :not([hidden]))) { padding: 0; }
+.recap-dialog-actions .recap-controls { margin-top: 0; }
+.recap-intro-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .recap-dialog-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .recap-dialog-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); overflow-wrap: anywhere; }
 .recap-intro {

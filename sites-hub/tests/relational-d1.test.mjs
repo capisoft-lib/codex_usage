@@ -3,7 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readSessionSlices, readQuotaCalls, readQuotaCalibration, readQuotaSamples } from "../../src/storage/relational-reader.mjs";
-import { prepareRecapDays, readRecapRollups } from "../lib/annual-recap-rollups.mjs";
+import { readRecapRollups } from "../lib/annual-recap-rollups.mjs";
 import { createAnnualRecap } from "../../public/annual-recap-data.js";
 
 test("real workerd D1 supports relational migrations, atomic ingest and grouped reads", async () => {
@@ -120,7 +120,8 @@ test("real workerd D1 supports relational migrations, atomic ingest and grouped 
 
     const first = Date.parse("2025-01-01");
     const last = Date.parse("2026-09-16");
-    await prepareRecapDays(db, "owner", first, last);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM usage_recap_days").first()).n, 0);
+    assert.equal((await readRecapRollups(db, "owner", first, last)).rebuilt, true);
     const prepared = await readRecapRollups(db, "owner", first, last);
     assert.equal(prepared.rebuilt, false);
     const cached = [...prepared.sessions];

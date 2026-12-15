@@ -42,11 +42,6 @@ async function writeDays(database, days) {
   }
 }
 
-export async function prepareRecapDays(database, owner, start, end) {
-  const { results } = await database.prepare(missingDays).bind(owner, start, end).all();
-  await writeDays(database, results);
-}
-
 const recapRows = `SELECT r.node_id,r.session_id,r.day_ms,r.model,r.calls,r.input_tokens,r.cached_input_tokens,
   r.output_tokens,r.total_tokens,s.cwd,json_extract(s.snapshot_json,'$.projectName') AS projectName,
   json_extract(s.snapshot_json,'$.projectGitHubUrl') AS projectGitHubUrl

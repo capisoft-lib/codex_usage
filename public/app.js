@@ -1956,6 +1956,7 @@ let dataModeRequest = Promise.resolve();
 let fullUsageData = null;
 let pageLoadTimer = null;
 const pageCache = new Map();
+const annualPageRequests = new Map();
 const knownRecapYears = new Map();
 const recordedRecaps = new Set();
 const pendingRecaps = new Map();
@@ -2003,23 +2004,43 @@ function openAnnualRecap(year, source) {
 async function prepareAnnualRecap({ year, source }, signal) {
   if (state.automaticGrouping && !(await ensureProjectCatalog(source))) throw new Error(t("load.errorToast"));
   signal.throwIfAborted();
-  const query = JSON.stringify(annualRecapQuery(year));
-  const key = `${source}:${query}`;
-  // Replaying while the Statistics page is still loading can reuse its request.
-  if (dataRequestKey === key && dataRequest) {
-    await dataRequest;
-    signal.throwIfAborted();
-  }
-  const cached = pageCache.get(key);
-  if (cached?.data?.pageData?.recap && !cached.data.stale) return cached.data.pageData.recap;
-  const response = await fetchDashboardUsage(`/api/page?${new URLSearchParams({ source, query })}`, { signal });
-  const annual = await readUsageResponse(response);
+  const annual = await requestAnnualPage(source, JSON.stringify(annualRecapQuery(year)), { reuse: true });
   signal.throwIfAborted();
-  annual.requestKey = key;
-  annual.requestSource = source;
-  pageCache.set(key, { data: annual, etag: response.headers.get("etag") });
-  while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
   return annual.pageData?.recap;
+}
+
+async function fetchPage(source, query, cached, force, signal) {
+  const parameters = new URLSearchParams({ source, query });
+  if (force) parameters.set("refresh", "1");
+  const response = await fetchDashboardUsage(`/api/page?${parameters}`, {
+    signal, headers: !force && cached?.etag ? { "If-None-Match": cached.etag } : {},
+  });
+  signal.throwIfAborted();
+  const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
+  return { data, etag: response.headers.get("etag") || (response.status === 304 ? cached?.etag : null) };
+}
+
+function cachePage(key, result) {
+  pageCache.delete(key);
+  pageCache.set(key, { ...result, receivedAt: Date.now() });
+  while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
+}
+
+async function requestAnnualPage(source, query, { reuse = false, force = false } = {}) {
+  const key = `${source}:${query}`;
+  const pending = annualPageRequests.get(key);
+  if (pending) return pending;
+  const cached = pageCache.get(key);
+  if (reuse && cached?.data?.pageData?.recap && !cached.data.stale && Date.now() - cached.receivedAt < POLL_INTERVAL_MS) return cached.data;
+  // The dialog and page can stop waiting independently without canceling a shared read.
+  const request = fetchPage(source, query, cached, force, AbortSignal.timeout(60000)).then(result => {
+    result.data.requestKey = key;
+    result.data.requestSource = source;
+    cachePage(key, result);
+    return result.data;
+  }).finally(() => annualPageRequests.delete(key));
+  annualPageRequests.set(key, request);
+  return request;
 }
 
 function recordAnnualRecap({ source, year }) {
@@ -2175,8 +2196,10 @@ async function loadData(force = false, silent = false) {
   }
   clearTimeout(pageLoadTimer);
   const quotaView = state.view === "quota";
+  const statisticsView = state.view === "statistics";
   const source = state.dataMode;
-  const key = quotaView ? `${source}:quota:${state.selectedQuotaReset || "current"}` : pageRequestKey();
+  const query = quotaView ? null : JSON.stringify(pageQuery());
+  const key = quotaView ? `${source}:quota:${state.selectedQuotaReset || "current"}` : `${source}:${query}`;
   const quotaPrefix = `${source}:quota:`;
   if (dataRequest && !dataController?.signal.aborted && (dataRequestKey === key || (quotaView && dataRequestKey?.startsWith(quotaPrefix) && sameQuotaReset(dataRequestKey.slice(quotaPrefix.length), state.selectedQuotaReset)))) return dataRequest;
   dataController?.abort();
@@ -2191,19 +2214,17 @@ async function loadData(force = false, silent = false) {
   dataRequest = (async () => {
     try {
       if (quotaView) await loadQuotaData(force, source, controller.signal);
-      else {
-        const cached = pageCache.get(key);
-        const parameters = new URLSearchParams({ source, query: JSON.stringify(pageQuery()) });
-        if (force) parameters.set("refresh", "1");
-        const response = await fetchDashboardUsage(`/api/page?${parameters}`, { signal: controller.signal, headers: !force && cached?.etag ? {"If-None-Match":cached.etag} : {} });
-        if (controller.signal.aborted) return;
-        const data = response.status === 304 && cached ? cached.data : await readUsageResponse(response);
+      else if (statisticsView) {
+        const data = await requestAnnualPage(source, query, { force, reuse: missingPage && !force });
+        if (!controller.signal.aborted) applyUsageData(data);
+      } else {
+        const result = await fetchPage(source, query, pageCache.get(key), force, controller.signal);
+        const { data } = result;
         if (controller.signal.aborted) return;
         data.requestKey = key;
         data.requestSource = source;
         if (data.pageData?.view === "conversations") { state.page = data.pageData.page; data.requestKey = pageRequestKey(); }
-        pageCache.delete(key); pageCache.set(key, {data, etag:response.headers?.get("etag") || (response.status === 304 ? cached?.etag : null)});
-        while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
+        cachePage(key, result);
         applyUsageData(data);
       }
       if (force && !controller.signal.aborted) toast(t(source === "centralized" ? "refresh.doneCentralized" : "refresh.done"));

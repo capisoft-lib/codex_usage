@@ -1,7 +1,3 @@
-import { waitUntil } from 'cloudflare:workers';
-import { annualRecapRange, featuredRecapYear } from '../../../../../public/annual-recap-data.js';
-import { DAY_MS } from '../../../../../src/storage/daily-rollups.mjs';
-import { prepareRecapDays } from '../../../../lib/annual-recap-rollups.mjs';
 import { storageErrorResponse, temporaryStorageError } from '../../../../lib/storage-health.mjs';
 import { db } from "../../../../lib/db";
 import { json, MeshRequestError, readJsonBody, validatePayload, verifyEnvelope, type SyncEnvelope } from "../../../../lib/mesh";
@@ -10,7 +6,7 @@ export async function POST(request: Request) {
   try {
     const envelope = await readJsonBody<SyncEnvelope>(request, 8 * 1024 * 1024);
     const database = db();
-    const node = await database.prepare("SELECT owner_id, public_key, last_sequence, revoked_at FROM mesh_nodes WHERE id = ?").bind(envelope.nodeId).first<{ owner_id: string; public_key: string; last_sequence: number; revoked_at: string | null }>();
+    const node = await database.prepare("SELECT public_key, last_sequence, revoked_at FROM mesh_nodes WHERE id = ?").bind(envelope.nodeId).first<{ public_key: string; last_sequence: number; revoked_at: string | null }>();
     if (!node || node.revoked_at) return json({ error: "Machine inconnue ou révoquée." }, 401);
     await verifyEnvelope(envelope, node.public_key);
     if (envelope.sequence <= node.last_sequence) return json({ error: "Séquence déjà traitée." }, 409);
@@ -28,14 +24,6 @@ export async function POST(request: Request) {
     }
     const results = await database.batch(statements);
     if (!results[0].meta.changes) return json({ error: "Séquence déjà traitée." }, 409);
-    if (payload.upserts.length || payload.removals.length) {
-      const now = new Date(receivedAt);
-      const featured = annualRecapRange(featuredRecapYear(now), now);
-      const current = annualRecapRange(now.getUTCFullYear(), now);
-      waitUntil(prepareRecapDays(database, node.owner_id, featured.start, current.end + 1 - DAY_MS).catch(() => {
-        console.warn('dashboard.statistics', { reason: 'recap_preparation_deferred' });
-      }));
-    }
     return json({ accepted: true, sequence: envelope.sequence });
   } catch (error) {
     if (temporaryStorageError(error)) return storageErrorResponse(error,'/api/mesh/ingest');
