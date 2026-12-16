@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v31-notifications`;
+const CACHE_NAME = `${CACHE_PREFIX}v32-push`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",
@@ -68,7 +68,12 @@ self.addEventListener("notificationclick", event => {
 });
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));
+  // A transient failure caching an optional asset must not block Web Push.
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
+    .catch(error => {
+      // On upgrade preserve the working offline shell until a complete install.
+      if (self.registration?.active) throw error;
+    }));
   self.skipWaiting();
 });
 

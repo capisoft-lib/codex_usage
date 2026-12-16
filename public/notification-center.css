@@ -48,14 +48,15 @@
 #notificationCenter footer { padding: 14px 24px; border-top: 1px solid var(--line); }
 #notificationCenter :is(.nc-ok, [role=status]) { color: var(--accent); }
 #notificationCenter [role=status] { margin-right: auto; font-size: 12px; }
-#notificationCenter .nc-error { color: var(--danger); }
+#notificationCenter [role=status].nc-error { color: var(--danger); overflow-wrap: anywhere; font-size: 14px; }
 #notificationCenter .nc-rule:has([data-on]:not(:checked)) .nc-route { display: none; }
 #notificationCenter .nc-rule:has([data-on]:not(:checked)) .nc-line { color: var(--muted); }
 @media (max-width: 600px) {
   #notificationCenter { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; border: 0; border-radius: 0; }
   #notificationCenter .nc-content { height: auto; flex: 1; padding: 12px; }
   #notificationCenter :is(header,footer) { padding: 12px; }
-  #notificationCenter footer { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  #notificationCenter footer { flex-wrap: wrap; justify-content: flex-end; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  #notificationCenter [role=status].nc-error:not(:empty) { flex-basis: 100%; }
   #notificationCenter h2 { font-size: 18px; }
   #notificationCenter header label { order: 2; width: 100%; }
   #notificationCenter nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; padding: 0 10px; }

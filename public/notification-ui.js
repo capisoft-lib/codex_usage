@@ -91,9 +91,9 @@ export function mountNotifications(app, capabilities, translate) {
         <small class="${Object.values(e.results).includes("failed") ? "nc-error" : ""}">${esc(results || t(e.silent ? "silent" : "inbox"))}</small></article>`;
     }).join("") || `<p class="nc-empty">${t("noHistory")}</p>`;
   }
-  function message(key, error = false) {
+  function message(key, error = false, code = "") {
     const status = find("[role=status]");
-    status.textContent = t(key);
+    status.textContent = t(key) + (code ? " · " + code : "");
     status.classList.toggle("nc-error", error);
   }
   async function show(next) {
@@ -106,8 +106,8 @@ export function mountNotifications(app, capabilities, translate) {
     if (tab === "channels" && hosted && !center.view.pushKey && center.support.push) {
       const connect = find('[data-connect="push"]');
       if (connect) connect.disabled = true;
-      await center.prepare();
-      if (connect) connect.disabled = false;
+      try { await center.prepare(); }
+      finally { if (connect) connect.disabled = false; }
     }
   }
   function open(first) {
@@ -174,6 +174,7 @@ export function mountNotifications(app, capabilities, translate) {
         else message("saved");
       }
       if (action.connect) {
+        if (action.connect === "push" && !center.connected) message("pushConnecting");
         if (action.connect === "push" && hosted && !center.connected) {
           const enabled = structuredClone(draft);
           enabled.enabled = true;
@@ -195,7 +196,9 @@ export function mountNotifications(app, capabilities, translate) {
         message(sent ? "sent" : "failed", !sent);
       }
       update();
-    } catch { message("save" in action ? "invalid" : "failed", true); }
+    } catch (error) {
+      message(error.reason || ("save" in action ? "invalid" : "failed"), true, error.reason ? error.code : "");
+    }
     finally { busy = false; }
   });
   async function refresh() {

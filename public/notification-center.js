@@ -5,6 +5,38 @@ const browserReady = () => globalThis.Notification?.permission === "granted";
 const canPush = () => "serviceWorker" in navigator && "PushManager" in globalThis && "Notification" in globalThis;
 const storageKey = "codex-usage.notifications.v1";
 
+// Never expose raw browser exceptions (they can contain subscription URLs).
+async function pushStep(stage, action) {
+  try { return await action(); }
+  catch (error) {
+    const code = /^\d{3}$/.test(error.message) ? error.message :
+      ["AbortError", "NotAllowedError", "InvalidStateError", "SecurityError", "TimeoutError",
+        "NotSupportedError", "InvalidAccessError", "TypeError"].includes(error.name) ? error.name : "";
+    const reason = code === "409" ? "invalid" : stage === "pushSubscribe" && code === "NotAllowedError" ? "pushPermission" : stage;
+    throw Object.assign(new Error(reason), { reason, code });
+  }
+}
+
+async function pushWorker() {
+  const service = navigator.serviceWorker;
+  const current = await service.getRegistration();
+  if (current?.active) return current;
+  // First visit, slow installation or a previously failed registration.
+  if (!current?.installing && !current?.waiting) await service.register("./sw.js", { scope: "./" });
+  let timer;
+  try {
+    return await Promise.race([service.ready, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new DOMException("Worker activation", "TimeoutError")), 15000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+function applicationKey(value) {
+  const raw = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
+  if (raw.length !== 65 || raw.charCodeAt(0) !== 4) throw new TypeError("Invalid public key");
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
 async function remote(input) {
   const response = await fetch("/api/notifications", { cache: "no-store",
     headers: { "X-Codex-Notifications": "1", "Content-Type": "application/json" },
@@ -120,7 +152,7 @@ export function createCenter(app, capabilities) {
       return view.history.find(e => e.id === id)?.results[channel] === "sent";
     },
     async prepare() {
-      if (this.support.push && !view.pushKey) await request({ action: "prepare" });
+      if (this.support.push && !view.pushKey) await pushStep("pushServer", () => request({ action: "prepare" }));
     },
     async connect(channel, settings, version) {
       if (channel === "push" && this.connected) {
@@ -129,14 +161,20 @@ export function createCenter(app, capabilities) {
         hash = device = null;
         return;
       }
-      if (!browserReady() && await Notification.requestPermission() !== "granted") throw new Error("Permission denied");
+      if (!browserReady()) await pushStep("pushPermission", async () => {
+        if (Notification.permission === "denied" || await Notification.requestPermission() !== "granted")
+          throw new DOMException("Permission denied", "NotAllowedError");
+      });
       if (channel === "browser") return;
-      const registration = await navigator.serviceWorker.getRegistration();
-      if (!registration?.active) throw new Error("No service worker");
-      if (!view.pushKey) await request({ action: "prepare" });
-      device = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: view.pushKey });
-      await request({ action: "subscribe", device: device.toJSON(), settings: settings && checkedSettings(settings), version });
-      hash = await deviceHash(device);
+      const validated = settings && await pushStep("invalid", () => checkedSettings(settings));
+      const registration = await pushStep("pushWorker", pushWorker);
+      await this.prepare();
+      const applicationServerKey = await pushStep("pushServer", () => applicationKey(view.pushKey));
+      device = await pushStep("pushSubscribe", () =>
+        registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey }));
+      const nextHash = await pushStep("pushSubscribe", () => deviceHash(device));
+      await pushStep("pushServer", () => request({ action: "subscribe", device: device.toJSON(), settings: validated, version }));
+      hash = nextHash;
     },
   };
 }

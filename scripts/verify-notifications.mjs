@@ -124,7 +124,9 @@ try {
     keys: { auth: randomBytes(16).toString("base64url"), p256dh: createECDH("prime256v1").generateKeys().toString("base64url") } };
   await page.addInitScript(device => {
     PushManager.prototype.subscribe = async function (opts) {
-      if (!opts.userVisibleOnly || !opts.applicationServerKey) throw new Error("Missing VAPID key");
+      if (!opts.userVisibleOnly || !(opts.applicationServerKey instanceof Uint8Array) ||
+        opts.applicationServerKey.length !== 65 || opts.applicationServerKey[0] !== 4) throw new Error("Invalid VAPID key");
+      if (window.pushFailure) throw new DOMException(device.endpoint, window.pushFailure);
       return { ...device, toJSON: () => device, unsubscribe: async () => true };
     };
   }, fake);
@@ -138,6 +140,22 @@ try {
   await dialog.locator(".nc-background").click();
   await dialog.locator("[data-connect=push]:enabled").waitFor();
   await capture("hosted");
+  const connectPush = dialog.locator("[data-connect=push]");
+  for (const [failure, label] of [["NotAllowedError", "Autorise les notifications"], ["AbortError", "créer l’abonnement"]]) {
+    await page.evaluate(value => { window.pushFailure = value; }, failure);
+    await connectPush.click();
+    await dialog.locator("[role=status]").filter({ hasText: label }).waitFor();
+    const status = await dialog.locator("[role=status]").innerText();
+    assert.ok(status.includes(failure) && !status.includes(fake.endpoint));
+    assert.equal(await dialog.locator("[data-test=push]").isEnabled(), false);
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (failure === "AbortError") await capture("push-error");
+  }
+  // First activation may still be installing while the user taps Connect.
+  await page.evaluate(() => {
+    window.pushFailure = null;
+    navigator.serviceWorker.getRegistration = async () => ({ installing: {} });
+  });
   await dialog.locator("[data-connect=push]").click();
   await dialog.locator("[data-test=push]:enabled").waitFor();
   await button("alerts").click();

@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { DASHBOARD_ASSETS } from "../scripts/dashboard-assets.mjs";
 
-async function workerHarness(baseUrl = "https://example.test/dashboard/") {
+async function workerHarness(baseUrl = "https://example.test/dashboard/", { cacheFailure, active } = {}) {
   const handlers = {}, stored = new Map(), deleted = [];
   let fetchImpl = async () => new Response("network");
   const bucket = (name) => {
@@ -12,6 +12,7 @@ async function workerHarness(baseUrl = "https://example.test/dashboard/") {
     const values = stored.get(name);
     return {
       addAll: async (urls) => {
+        if (cacheFailure) throw new Error("cache unavailable");
         for (const url of urls) values.set(url, new Response(new URL(url).pathname));
       },
       put: async (url, response) => values.set(url, response),
@@ -22,6 +23,7 @@ async function workerHarness(baseUrl = "https://example.test/dashboard/") {
   vm.runInNewContext(source, {
     URL, Response,
     self: {
+      registration: { active },
       location: new URL("sw.js", baseUrl),
       addEventListener: (name, handler) => { handlers[name] = handler; },
       skipWaiting() {}, clients: { claim() {} },
@@ -95,6 +97,14 @@ test("scopes offline caching to the static dashboard shell", async () => {
   for (const asset of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
     assert.ok(DASHBOARD_ASSETS.includes(asset), `${asset} must be part of the deterministic bundle`);
   }
+});
+
+test("first install can receive push when caching fails, upgrades keep the working worker", async () => {
+  const first = await workerHarness(undefined, { cacheFailure: true });
+  await first.lifecycle("install");
+  await first.lifecycle("activate");
+  const upgrade = await workerHarness(undefined, { cacheFailure: true, active: {} });
+  await assert.rejects(upgrade.lifecycle("install"), /cache unavailable/);
 });
 
 test("offline installation caches every dashboard module and keeps unrelated caches", async () => {
