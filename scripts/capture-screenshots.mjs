@@ -14,39 +14,44 @@ const require = createRequire(new URL('../desktop/package.json', import.meta.url
 const { chromium } = require('playwright');
 const { createPageData } = await import(pathToFileURL(path.join(source, 'page-data.js')));
 const { createQuotaDetail, quotaMetadata } = await import(pathToFileURL(path.join(source, 'quota-data.js')));
-const now = new Date('2026-10-25T12:00:00Z');
+const now = new Date('2026-12-16T12:00:00Z');
 const hour = 3_600_000, day = 24 * hour;
 const iso = time => new Date(time).toISOString();
-const weekStart = +new Date('2026-10-21T00:00:00Z');
+const weekStart = +new Date('2026-12-12T00:00:00Z');
 const quota = (start, observedAt, percent) => ({
   startsAt: iso(start), endsAt: iso(start + 7 * day), resetsAt: iso(start + 7 * day),
   observedAt: iso(observedAt), peakObservedAt: iso(observedAt), usedPercent: percent,
   peakUsedPercent: percent, remainingPercent: 100 - percent, windowMinutes: 10080,
   planType: 'pro', planTypes: ['pro'],
-  observations: Array.from({ length: 10 }, (_, i) => ({ observedAt: iso(start + (observedAt - start) * i / 9), usedPercent: Math.round(percent * i / 9) })),
+  observations: Array.from({ length: 10 }, (_, i) => ({ observedAt: iso(start + (observedAt - start) * i / 9), usedPercent: Math.round(percent * [0, .04, .16, .21, .4, .45, .54, .77, .83, 1][i]) })),
 });
 const data = {
-  apiVersion: 1, analyzerVersion: 10, revision: 'synthetic-screenshots-v1', generatedAt: now.toISOString(),
+  apiVersion: 1, analyzerVersion: 10, revision: 'synthetic-screenshots-v2', generatedAt: now.toISOString(),
   source: { mode: 'local', sessionsAvailable: true, archivedSessionsAvailable: true, sessionIndexAvailable: true },
   fiveHourQuota: { ...quota(+now - 3 * hour, +now, 32), endsAt: iso(+now + 2 * hour), resetsAt: iso(+now + 2 * hour), windowMinutes: 300 },
-  weeklyQuota: quota(weekStart, +now, 42),
-  weeklyQuotaHistory: [quota(weekStart - 7 * day, weekStart - hour, 71)], nodes: [], sessions: [], errors: [],
+  weeklyQuota: { ...quota(weekStart, +now, 42), resetsAvailable: 2, resetDeadlinesObservedAt: now.toISOString(),
+    resetDeadlines: [{ expiresAt: iso(+now + 36 * hour), count: 1 }, { expiresAt: iso(+now + 8 * day), count: 1 }] },
+  weeklyQuotaHistory: [quota(weekStart - 7 * day, weekStart - hour, 89)], nodes: [], sessions: [], errors: [],
 };
 const projects = [
-  ['Atlas Website', ['Build the analytics overview', 'Add keyboard navigation', 'Polish the checkout flow'], 1.4],
-  ['Pocket Planner', ['Sync offline changes', 'Improve calendar performance', 'Add recurring reminders'], 1.1],
-  ['Design System', ['Create accessible form controls', 'Document the color tokens', 'Review responsive layouts'], 0.8],
-  ['API Toolkit', ['Add pagination helpers', 'Write integration tests', 'Optimize the request cache'], 0.65],
+  ['Atlas Website', ['Build the analytics overview', 'Add keyboard navigation', 'Polish the checkout flow', 'Improve product search', 'Test the contact form', 'Simplify the site menu', 'Review the landing page'], 1.4],
+  ['Pocket Planner', ['Sync offline changes', 'Improve calendar performance', 'Add recurring reminders', 'Design a weekly agenda', 'Filter completed tasks', 'Export calendar events', 'Handle time zone changes'], 1.1],
+  ['Design System', ['Create accessible form controls', 'Document the color tokens', 'Review responsive layouts', 'Build a date picker', 'Refine focus styles', 'Add a compact table', 'Update the icon set'], 0.8],
+  ['API Toolkit', ['Add pagination helpers', 'Write integration tests', 'Optimize the request cache', 'Add retry options', 'Validate request headers', 'Document HTTP errors', 'Stream large responses'], 0.65],
 ];
-for (let date = 0; date < 12; date++) for (let project = 0; project < projects.length; project++) {
+// Vary activity across the year for the recap and use all four projects
+// each day in the latest week, which is shown in the other views.
+for (let date = 0; date < 350; date++) for (let project = 0; project < projects.length; project++) {
+  if (date < 343 && ((date * 31 + 7) % 17 < 4 || (date * 19 + project * 13) % 11 < 5)) continue;
   const [projectName, titles, weight] = projects[project];
-  const start = +now - (11 - date) * day - (5 - project) * hour;
+  const start = +now - (349 - date) * day - (5 - project) * hour - ((date + 3 * project) % 4) * 600000;
   const calls = Array.from({ length: 12 + (date * 7 + project * 5) % 19 }, (_, index) => {
-    const inputTokens = Math.round((28000 + index * 1300 + date * 1700) * weight);
+    const inputTokens = Math.round((28000 + index * 1300 + (date % 12) * 1700) * weight);
     const cachedInputTokens = Math.round(inputTokens * (0.61 + (index % 4) * 0.07));
     const outputTokens = Math.round((650 + (index * 83) % 1700) * weight);
     return { timestamp: iso(start + index * 90000), turnId: `turn-${date}-${project}-${index}`,
-      model: project === 0 ? 'gpt-6.1-sol' : project === 1 ? 'gpt-6-astra' : 'gpt-6-sol',
+      model: date < 270 ? 'gpt-5' : project === 0 ? 'gpt-6.1-sol'
+        : project === 1 && date % 3 ? 'gpt-6-astra' : 'gpt-6-sol',
       effort: project < 2 ? 'high' : 'medium', serviceTier: index % 9 === 0 ? 'fast' : 'default',
       usage: { inputTokens, cachedInputTokens, cacheWriteInputTokens: 0, outputTokens, reasoningOutputTokens: Math.round(outputTokens * .4), totalTokens: inputTokens + outputTokens } };
   });
@@ -97,40 +102,86 @@ await mkdir(output, { recursive: true });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 let browser;
 try {
-  browser = await chromium.launch({ headless: true, channel: process.env.SCREENSHOT_BROWSER || 'chrome' });
-  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, locale: 'en-US', timezoneId: 'Europe/Paris', deviceScaleFactor: 1, reducedMotion: 'reduce' });
-  await context.addInitScript(() => localStorage.setItem('codex-usage-language', 'en'));
-  const page = await context.newPage(), errors = [], captures = [];
+  browser = await chromium.launch({ headless: true, args: ['--disable-gpu'], channel: process.env.SCREENSHOT_BROWSER || 'chrome' });
+  const context = await browser.newContext({ viewport: { width: 1920, height: 876 }, locale: 'en-US', timezoneId: 'Europe/Paris', deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  await context.addInitScript(() => {
+    localStorage.setItem('codex-usage-language', 'en');
+    localStorage.setItem('codex-usage-theme', 'green');
+    localStorage.setItem('codex-usage-recap-seen:local:2026', '1');
+    localStorage.setItem('codex-usage-forecast-goals-v1', JSON.stringify([
+      { id: 'preview', name: 'Team demo', at: '2026-12-17T09:00:00Z' },
+    ]));
+    localStorage.setItem('codex-usage-subscription-amounts-v1', JSON.stringify({ pro: 200 }));
+  });
+  const page = await context.newPage(), errors = [], captures = [], images = new Map();
+  page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
   await page.clock.setFixedTime(now);
   const base = `http://127.0.0.1:${server.address().port}`;
   async function capture(name, selector, fullPage = false) {
-    try { await page.locator(selector).first().waitFor({ timeout: 10000 }); }
-    catch (error) { await page.screenshot({ path: path.join(output, name) }); console.error(await page.locator('main').innerText(), errors); throw error; }
+    await page.locator(selector).first().waitFor();
+    await page.mouse.move(0, 0);
     await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: path.join(output, name), animations: 'disabled', fullPage });
+    await page.evaluate(() => window.scrollTo(0, 0));
     const overflow = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, elements: [...document.querySelectorAll('body *')].filter(el => { const r = el.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).slice(0, 8).map(el => ({ tag: el.tagName, id: el.id, class: el.className, right: el.getBoundingClientRect().right })) }));
     assert.ok(overflow.scrollWidth <= overflow.width, `${name}: horizontal overflow ${JSON.stringify(overflow)}`);
     assert.doesNotMatch(await page.locator('#freshness').innerText(), /error|failed|loading/i);
-    captures.push({ file: name, viewport: page.viewportSize(), fullPage });
+    const png = await page.screenshot({ animations: 'disabled', fullPage });
+    images.set(name, png);
+    captures.push({ file: name, viewport: page.viewportSize(), fullPage, width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
   }
   await page.goto(`${base}/#overview`);
   await page.locator('#kpis .kpi').first().waitFor();
   await page.locator('[data-period="7d"]').click();
-  await capture('overview.png', '#costChart svg');
+  await page.locator('#costChart svg').first().waitFor();
+  await capture('overview.png', '#overviewProjects .project-subscription:has-text("$")');
   assert.equal(await page.locator('#overviewProjects .project-row').count(), 4);
+  await page.setViewportSize({ width: 1920, height: 1180 });
   await page.locator('[data-nav-section="projects"]').first().click();
   await page.locator('#projectList .project-row').first().click();
-  await capture('projects.png', '#projectDetail .project-models, #projectDetail .project-stat, #projectDetail h3');
+  await page.locator('#projectDetail .model-row').first().waitFor();
+  await capture('projects.png', '#projectList .project-subscription:has-text("$")', true);
+  await page.locator('[data-nav-section="conversations"]').first().click();
+  await page.locator('#conversationRows .conversation-subscription').first().waitFor();
+  await page.selectOption('#pageSizeSelect', '10');
+  await page.locator('button[data-sort="subscription"]').click();
+  await page.locator('th[aria-sort="descending"] button[data-sort="subscription"]').waitFor();
+  const prices = await page.locator('#conversationRows .conversation-subscription').allTextContents();
+  assert.equal(prices.length, 10);
+  const amounts = prices.map(text => Number(text.split('$')[1]));
+  assert.ok(amounts.every((amount, i) => amount > 0 && (!i || amount <= amounts[i - 1])));
+  await capture('conversations.png', '#conversationRows .cost-stack', true);
+  await page.setViewportSize({ width: 1920, height: 1680 });
   await page.locator('[data-header-quota="weekly"]').click();
+  await page.locator('#forecastGoalList li').first().waitFor();
   await capture('weekly-quota.png', '#quotaForecastChart svg', true);
   assert.match(await page.locator('#quotaForecastSummary').innerText(), /project|forecast|pace/i);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.locator('[data-nav-section="statistics"]').first().click();
+  await capture('statistics.png', '#annualRecap .recap-calendar', true);
+  await page.setViewportSize({ width: 1160, height: 720 });
+  await page.locator('[data-nav-section="settings"]').first().click();
+  await page.locator('#settingsCostsTab').click();
+  assert.ok(await page.locator('#showApiPrice').isChecked());
+  assert.ok(await page.locator('#showSubscriptionPrice').isChecked());
+  assert.equal(await page.locator('#subscriptionAmount').inputValue(), '200');
+  await capture('settings.png', '#subscriptionAmount');
+  await page.setViewportSize({ width: 1160, height: 940 });
+  await page.locator('#settingsQuotaTab').click();
+  await page.locator('#notificationSettings').click();
+  await page.locator('#notificationCenter [data-group="five"] summary').click();
+  await page.locator('#notificationCenter [data-group="bank"] summary').click();
+  await capture('notifications.png', '#notificationCenter[open] [data-group="bank"][open]');
+  await page.keyboard.press('Escape');
+  await page.locator('#notificationCenter').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 430, height: 932 });
   await page.goto(`${base}/#projects`);
-  await capture('mobile.png', '#projectList .project-row');
+  await capture('mobile.png', '#projectList .project-subscription:has-text("$")');
   assert.deepEqual(errors, []);
+  // Keep the previous gallery intact if a later page fails its checks.
+  for (const [file, png] of images) await writeFile(path.join(output, file), png);
   await writeFile(path.join(output, 'capture-manifest.json'), JSON.stringify({
     scenarioTime: now.toISOString(), data: 'Deterministic synthetic demo; no Codex files or credentials are read.',
     language: 'en', theme: 'green', captures, checks: { pageErrors: errors, horizontalOverflow: false },

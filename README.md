@@ -8,7 +8,7 @@ Local Usage turns the Codex session metadata stored on your computer into a fast
 
 [**Stable release 1.8.3**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.3) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
-![Local Usage dashboard showing API-equivalent cost, Codex credits, activity and a project breakdown](docs/screenshots/overview.png)
+![Local Usage dashboard with API costs, Codex credits and subscription estimates by project](docs/screenshots/overview.png)
 
 *The real dashboard with synthetic demo data. [Explore the screenshots](#screenshots) · [Quick start](#quick-start-local-gui-only)*
 
@@ -76,17 +76,23 @@ Project pages read lightweight quota metadata independently of the full quota hi
 
 ## Screenshots
 
-Compare projects and their recent conversations, or follow your weekly quota through to its projected reset.
+Compare the API equivalent with the estimated subscription cost of each project, then sort individual conversations by either price.
 
-| Project details | Weekly quota and forecast |
+| Projects | Conversations by subscription price |
 | --- | --- |
-| [![Project costs, models and recent conversations](docs/screenshots/projects.png)](docs/screenshots/projects.png) | [![Weekly quota, hourly activity and end-of-window projection](docs/screenshots/weekly-quota.png)](docs/screenshots/weekly-quota.png) |
+| [![API costs, subscription estimates and model breakdown for a selected project](docs/screenshots/projects.png)](docs/screenshots/projects.png) | [![Conversations sorted by estimated subscription price, highest first](docs/screenshots/conversations.png)](docs/screenshots/conversations.png) |
+| **Weekly quota and reset deadlines** | **Annual statistics** |
+| [![Weekly activity, two forecasts and Banked Reset deadlines](docs/screenshots/weekly-quota.png)](docs/screenshots/weekly-quota.png) | [![Annual recap with a calendar of active days](docs/screenshots/statistics.png)](docs/screenshots/statistics.png) |
 
 <details>
-<summary>Mobile view</summary>
+<summary>Cost settings, notifications and mobile view</summary>
+
+| Cost settings | Notifications |
+| --- | --- |
+| [![Choose which prices to display and set the monthly amount and renewal day](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Configure reminders before a Banked Reset expires](docs/screenshots/notifications.png)](docs/screenshots/notifications.png) |
 
 <p align="center">
-  <img src="docs/screenshots/mobile.png" width="300" alt="Projects page on a mobile browser, with project costs and bottom navigation">
+  <img src="docs/screenshots/mobile.png" width="300" alt="Project costs and bottom navigation at mobile width">
 </p>
 
 </details>
