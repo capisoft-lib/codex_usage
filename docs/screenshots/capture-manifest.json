@@ -1,5 +1,5 @@
 {
-  "scenarioTime": "2026-10-25T12:00:00.000Z",
+  "scenarioTime": "2026-12-16T12:00:00.000Z",
   "data": "Deterministic synthetic demo; no Codex files or credentials are read.",
   "language": "en",
   "theme": "green",
@@ -8,33 +8,81 @@
       "file": "overview.png",
       "viewport": {
         "width": 1920,
-        "height": 1080
+        "height": 876
       },
-      "fullPage": false
+      "fullPage": false,
+      "width": 1920,
+      "height": 876
     },
     {
       "file": "projects.png",
       "viewport": {
         "width": 1920,
-        "height": 1080
+        "height": 1180
       },
-      "fullPage": false
+      "fullPage": true,
+      "width": 1920,
+      "height": 1180
+    },
+    {
+      "file": "conversations.png",
+      "viewport": {
+        "width": 1920,
+        "height": 1180
+      },
+      "fullPage": true,
+      "width": 1920,
+      "height": 1180
     },
     {
       "file": "weekly-quota.png",
       "viewport": {
         "width": 1920,
-        "height": 1080
+        "height": 1680
       },
-      "fullPage": true
+      "fullPage": true,
+      "width": 1920,
+      "height": 1684
+    },
+    {
+      "file": "statistics.png",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "fullPage": true,
+      "width": 1600,
+      "height": 1000
+    },
+    {
+      "file": "settings.png",
+      "viewport": {
+        "width": 1160,
+        "height": 720
+      },
+      "fullPage": false,
+      "width": 1160,
+      "height": 720
+    },
+    {
+      "file": "notifications.png",
+      "viewport": {
+        "width": 1160,
+        "height": 940
+      },
+      "fullPage": false,
+      "width": 1160,
+      "height": 940
     },
     {
       "file": "mobile.png",
       "viewport": {
-        "width": 390,
-        "height": 844
+        "width": 430,
+        "height": 932
       },
-      "fullPage": false
+      "fullPage": false,
+      "width": 430,
+      "height": 932
     }
   ],
   "checks": {

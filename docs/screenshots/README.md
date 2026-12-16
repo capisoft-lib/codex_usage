@@ -1,17 +1,35 @@
 # Dashboard screenshots
 
-These are browser captures of the real Local Usage dashboard, using entirely synthetic projects, conversation titles, calls and quota observations. No local Codex sessions, account details or credentials are used.
+These captures show [version 1.8.3](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.3) in English with the green theme. The demo uses fictional sessions, quota readings and a sample monthly fee of $200. The clock is fixed at December 16, 2026, 12:00 UTC.
 
-The committed images show the UI published on `main` at `63d8b844a2f401a7bdf8e86ae2431162baab5cf5` (version 1.6.2), in English with the original green theme. The demo clock is fixed at October 25, 2026, 12:00 UTC. Desktop captures use 1920 × 1080; the weekly quota capture includes the complete page. The mobile capture uses a 390 × 844 browser viewport.
+## Costs and activity
 
-| Overview | Project details |
+[![Seven days of activity and estimated costs by project](overview.png)](overview.png)
+
+| Project details | Conversations sorted by subscription price |
 | --- | --- |
-| [![Costs, activity and project breakdown](overview.png)](overview.png) | [![Project costs, models and recent conversations](projects.png)](projects.png) |
+| [![Compare project costs and see the selected project's models and conversations](projects.png)](projects.png) | [![Ten conversations ranked by their estimated share of the monthly fee](conversations.png)](conversations.png) |
 
-[![Weekly quota, activity and end-of-window projection](weekly-quota.png)](weekly-quota.png)
+## Weekly quota
+
+The forecast marks a target date and a Banked Reset deadline within the current week.
+
+[![Weekly quota, hourly activity, forecasts, reset deadlines and target dates](weekly-quota.png)](weekly-quota.png)
+
+## Annual statistics
+
+[![Activity calendar in the 2026 recap](statistics.png)](statistics.png)
+
+## Settings
+
+| Price visibility and billing cycle | Banked Reset alerts |
+| --- | --- |
+| [![API Cost and Subscription Price enabled with a sample monthly fee](settings.png)](settings.png) | [![Alert rules for receiving, using and losing Banked Resets](notifications.png)](notifications.png) |
+
+## Mobile
 
 <p align="center">
-  <img src="mobile.png" width="300" alt="Projects page at a mobile browser width, with project costs and bottom navigation">
+  <img src="mobile.png" width="320" alt="Project costs and navigation at a browser width of 430 pixels">
 </p>
 
 ## Regenerate
@@ -23,8 +41,8 @@ npm ci --prefix desktop
 node scripts/capture-screenshots.mjs
 ```
 
-The script serves `public/` on an ephemeral loopback port, generates its data in memory, captures the four views and closes its browser and server. It uses the existing Playwright development dependency in `desktop/`; no runtime dependency is added. Set `SCREENSHOT_BROWSER=msedge` to use Edge instead of Chrome.
+The script serves `public/` on an ephemeral loopback port, generates its data in memory, captures the eight views and closes its browser and server. It uses the existing Playwright development dependency in `desktop/`. The app needs no extra runtime dependency. Set `SCREENSHOT_BROWSER=msedge` to use Edge instead of Chrome.
 
-To capture assets from a separately prepared release, pass `--source <public-directory>`. No build, collector, Mesh connection or live usage server is needed. The script checks for page errors, failed HTTP responses, populated views and horizontal page overflow at the captured sizes. See [capture-manifest.json](capture-manifest.json) for the scenario and viewport settings. Mobile capture checks use browser emulation; they do not constitute a physical-phone test.
+To capture assets from a separately prepared release, pass `--source <public-directory>`. No build, collector, Mesh connection or live usage server is needed. The script checks page errors, HTTP responses, horizontal overflow, price visibility and the order of the ten displayed subscription prices. It writes the images after the checks pass. See [capture-manifest.json](capture-manifest.json) for the viewport and image dimensions. The mobile view uses a resized Chrome window. It has not been tested on a physical phone as part of this capture.
 
-After regenerating, inspect all four images and update the UI revision above before committing them.
+After regenerating, inspect all eight images and update the UI revision above before committing them.
