@@ -580,7 +580,7 @@ Pricing references: [ChatGPT Codex plans and credits](https://learn.chatgpt.com/
 
 The main dollar amount is theoretical API-equivalent cost, not a bill or the subscription price. Observed cache writes are included with their dated rates. Tool fees and unobserved charges remain excluded. Analyzer v8 preserves optional cache-write counters; deploy the receiving hub before updating reporting agents.
 
-Project rows and Conversations show estimated subscription cost alongside the API equivalent. Set your monthly amount and billing renewal day in Settings → Costs, where you can also turn either price display on or off. Each billing cycle apportions the fee by measured subscription quota consumed, including usage after scheduled, banked and automatic resets. Receiving a banked reset does not change the estimate. The date selection shows the matching share of each cycle, and the current cycle remains provisional. Shared activity and increases without a matching project remain unallocated. Account readings can lag, and periods with insufficient quota or pricing data show a dash.
+Project rows and Conversations show estimated subscription cost alongside the API equivalent. Set your monthly amount and billing renewal day in Settings → Costs, where you can also turn either price display on or off. The estimate divides each monthly fee across the tokens recorded in that billing cycle, including calls made after a reset. The date selection shows the matching usage and the current cycle remains provisional.
 
 ## Privacy and security
 

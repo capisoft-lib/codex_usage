@@ -46,7 +46,8 @@ export async function GET(request: Request) {
       recapTiming = `recap-rollups;dur=${Math.round(performance.now()-start)};desc="${status}"`;
     }
     const useCurrentObservations = subscriptionCostsRequested(parsed);
-    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || (parsed?.view === 'overview' && Date.parse(parsed.start) === 0), useCurrentObservations, useCurrentObservations);
+    const fullHistory = useCurrentObservations && (parsed.start == null || Date.parse(parsed.start) === 0);
+    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, useCurrentObservations, useCurrentObservations);
     let builder;
     try { builder = createPageData(metadata, raw, now); } catch { return json({error:'Filtres invalides.'},400); }
     if (builder.query.view === 'project-groups') {
@@ -80,9 +81,13 @@ export async function GET(request: Request) {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{
         builder.add({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id,nodeAlias:nodes.get(row.node_id)?.alias});
       },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),recap:q.view === 'statistics',includeTurns:!q.pricingCompact && q.view !== 'statistics',buckets:q.buckets,prepareCache:false});
-      if (builder.projectActivity) await readSessionSlices(db(),owner,new Date(builder.projectActivity.scanFrom).toISOString(),new Date(builder.projectActivity.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
+      if (builder.weekly) await readSessionSlices(db(),owner,new Date(builder.weekly.scanFrom).toISOString(),new Date(builder.weekly.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
         builder.addWeekly({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
-      },false,{aggregate:true,callTimes:true,activityModel:builder.activityModel,prepareCache:false});
+      },false,{aggregate:true,callTimes:true,prepareCache:false});
+      const activity = builder.subscriptionActivity;
+      if (activity) await readSessionSlices(db(),owner,new Date(activity.scanFrom).toISOString(),new Date(activity.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
+        builder.addSubscription({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
+      },false,{subscriptionBoundaries:activity.boundaries,prepareCache:false});
       if(q.view === 'conversations') {
         const filters=await readFilters(db(),owner);
         for(const cwd of filters.folders) builder.add({cwd,models:filters.models,calls:[],turns:[]});

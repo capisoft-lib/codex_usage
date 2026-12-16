@@ -115,7 +115,7 @@ export async function readSessionSlices(
   ];
   const boundaries = [
     ...new Set(
-      (options.buckets || []).flatMap((b) => [
+      options.subscriptionBoundaries || (options.buckets || []).flatMap((b) => [
         Date.parse(b.start),
         Date.parse(b.end),
       ]),
@@ -165,10 +165,12 @@ export async function readSessionSlices(
     AND (t.started_ms BETWEEN ${lower} AND ${upper}${includeInvalid ? " OR t.started_ms IS NULL" : ""})
     ${rawOnly('t','t.started_ms')} ${model ? "AND t.model=?" : ""} ${options.aggregate ? "GROUP BY t.model" : ''} ORDER BY sort_ordinal))`;
   const models = `(SELECT json_group_array(model) FROM usage_session_models m WHERE m.node_id=s.node_id AND m.session_id=s.session_id)`;
-  const projection = options.callTimes && options.activityModel ? `json_patch(s.snapshot_json,json_object('_callActivity',json((
-    SELECT json_group_array(json_array(timestamp_ms,matches_model)) FROM (
-      SELECT c.timestamp_ms,MAX(c.model=?) AS matches_model FROM usage_calls c
-      WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range} GROUP BY c.timestamp_ms)))))`
+  const projection = options.subscriptionBoundaries ? `json_patch(s.snapshot_json,json_object('_subscriptionTokens',json((
+    SELECT json_group_array(json_array(timestamp_ms,tokens,model)) FROM (
+      SELECT MAX(c.timestamp_ms) AS timestamp_ms,
+        SUM(CASE WHEN c.total_tokens>0 THEN c.total_tokens ELSE MAX(c.input_tokens,0)+MAX(c.output_tokens,0) END) AS tokens,
+        c.model FROM usage_calls c
+      WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range} GROUP BY c.model,${segment})))))`
     : options.callTimes ? `json_patch(s.snapshot_json,json_object('_callTimes',json((
     SELECT json_group_array(DISTINCT c.timestamp_ms) FROM usage_calls c
     WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range}))))` : callsOnly
@@ -178,10 +180,9 @@ export async function readSessionSlices(
     cursorSession = "";
   // Summary pages transfer compact aggregates, so use fewer D1 round trips.
   // Raw detail/export reads keep the smaller memory-bounded batches.
-  const batchSize = options.callTimes ? 512 : options.aggregate ? 1024 : 128;
+  const batchSize = options.callTimes || options.subscriptionBoundaries ? 512 : options.aggregate ? 1024 : 128;
   const projectionModelParameters = callsOnly || options.includeTurns === false ? 1 : 2;
-  const projectionParameters = options.callTimes && options.activityModel ? [options.activityModel]
-    : model ? Array(projectionModelParameters).fill(model) : [];
+  const projectionParameters = model ? Array(projectionModelParameters).fill(model) : [];
   for (;;) {
     const values = [owner, cursorNode, cursorSession];
     let where = "";

@@ -889,8 +889,6 @@ body[data-page="quota"] .cost-chart.is-hourly .chart-column:first-child label { 
 .project-value { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 750; white-space: nowrap; }
 .project-value-label { color: var(--muted); font-size: 10px; font-weight: 500; }
 .project-meta { grid-column: 1; color: var(--subtle); font-size: 10px; font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; overflow-wrap: anywhere; }
-.project-unallocated { margin: 6px 10px 0; color: var(--muted); font-size: 12px; text-align: right; }
-.project-unallocated strong { margin-inline-start: 4px; }
 .project-allocation { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .project-weekly { color: var(--accent); font-weight: 650; }
 .project-subscription { color: var(--muted); }

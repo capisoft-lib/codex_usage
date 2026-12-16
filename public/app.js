@@ -677,7 +677,10 @@ function currentProjectAllocations() {
   if (state.data?.pageOnly) return state.data.pageData || {};
   if (!state.data) return {};
   const builder = createPageData(state.data, pageQuery(state.view));
-  for (const session of state.data.sessions) builder.addWeekly(session);
+  for (const session of state.data.sessions) {
+    builder.addWeekly(session);
+    builder.addSubscription(session);
+  }
   return builder.finish().pageData;
 }
 
@@ -1470,10 +1473,11 @@ function selectProject(group) {
 }
 
 function subscriptionDisplay(allocation) {
-  const amount = subscriptionAmount(allocation, state.subscriptionAmounts);
+  const amount = subscriptionAmount(allocation, state.subscriptionAmounts, subscriptionPlan(state.data?.weeklyQuota));
   if (amount === null) return { text:"—", title:t("projects.subscriptionUnavailable") };
-  const formatted = new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"}).format(amount);
-  return { text:`≈ ${formatted}`, title:t(allocation.provisional ? "projects.subscriptionProvisional" : "projects.subscriptionEstimate") };
+  const format = new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"});
+  const text = amount > 0 && amount < 0.01 ? `< ${format.format(0.01)}` : `≈ ${format.format(amount)}`;
+  return { text, title:t(allocation.provisional ? "projects.subscriptionProvisional" : "projects.subscriptionEstimate") };
 }
 
 function renderProjectRows(selector, groups, { navigate = false, totalCost = null, subscription = null } = {}) {
@@ -1507,10 +1511,6 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
       ${showApi ? `<progress class="project-bar" max="${max}" value="${group.cost.cost}" aria-label="${escapeHtml(group.name)}"></progress>` : ""}
     </button>`;
   }).join("");
-  const unallocated = showSubscription && !navigate ? subscriptionDisplay(subscription?.unallocated) : null;
-  if (unallocated && unallocated.text !== "—") {
-    target.insertAdjacentHTML("beforeend", `<p class="project-unallocated" title="${escapeHtml(unallocated.title)}">${escapeHtml(t("projects.subscriptionUnallocated"))} <strong>${escapeHtml(unallocated.text)}</strong></p>`);
-  }
   $$(`${selector} .project-row`).forEach((row) => row.addEventListener("click", () => {
     selectProject(groups[Number(row.dataset.projectIndex)]);
     if (navigate) showPage("projects");

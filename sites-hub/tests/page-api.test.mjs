@@ -87,14 +87,14 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.equal((await route.GET(request(query))).status,503);
     assert.equal((await route.GET(request(query))).status,503);
     const response=await route.GET(request(query));assert.equal(response.status,200);
-    const data=await response.json();assert.equal(data.pageData.totals.count,501);assert.equal(data.sessions.length,6);assert.equal(sessionQueries,2);assert.equal(materializedRows,1002);
+    const data=await response.json();assert.equal(data.pageData.totals.count,501);assert.equal(data.sessions.length,6);assert.equal(sessionQueries,3);assert.equal(materializedRows,1503);
     assert.equal(Object.keys(data.pageData.projectQuota.projects).length,2);
     assert.equal(data.pageData.projectQuota.projects['github:https://github.com/example/alpha'].delta,1);
     assert.equal(data.pageData.projectQuota.projects['github:https://github.com/example/alpha'].attributedPercent,1);
     assert.equal(data.pageData.projectQuota.projects['name:beta'].belowResolution,true);
     assert.equal(data.weeklyQuota.observations,undefined);
     assert.ok(data.sessions.every(s=>s.calls.length===0 && s.turns.length===0));
-    const unchanged=await route.GET(request(query,{"If-None-Match":`W/${response.headers.get("etag")}`}));assert.equal(unchanged.status,304);assert.equal(sessionQueries,2);
+    const unchanged=await route.GET(request(query,{"If-None-Match":`W/${response.headers.get("etag")}`}));assert.equal(unchanged.status,304);assert.equal(sessionQueries,3);
     const grouped = await (await route.GET(request({...query,view:'projects',projectGroups:[{id:'all',name:'Both',members:['github:https://github.com/example/alpha','name:beta']}]}))).json();
     assert.deepEqual(Object.keys(grouped.pageData.projectQuota.projects),['group:all']);
     assert.equal(grouped.pageData.projectQuota.projects['group:all'].delta,1);
@@ -193,22 +193,21 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     const measured = await route.GET(request(subscriptionQuery));
     assert.equal(measured.status,200);
     const subscription = (await measured.json()).pageData.subscription;
-    // The full 75 points remain in the denominator even though the date filter
-    // starts after the preceding 74-point account reading.
-    assert.equal(subscription.projects["github:https://github.com/example/alpha"].shares.pro,1 / 75);
+    // The selection contains one of the 501 equal-sized calls in the cycle.
+    assert.equal(subscription.projects["github:https://github.com/example/alpha"].shares.pro,1 / 501);
     assert.equal(subscription.projects["github:https://github.com/example/alpha"].provisional,true);
     const conversations = await route.GET(request({...subscriptionQuery, view:"conversations",
       conversationSubscription:true, model:value.model}));
     assert.equal(conversations.status,200);
     const conversation = (await conversations.json()).sessions.find(row => row.id === "a:0000");
-    assert.equal(conversation.subscription.shares.pro,1 / 75);
+    assert.equal(conversation.subscription.shares.pro,1 / 501);
     database.prepare("UPDATE mesh_nodes SET quota_history_json='broken-history', quota_json='broken-quota' WHERE id='a'").run();
     const resilient=await route.GET(request({...query,view:'projects'}));
     assert.equal(resilient.status,200,'Projects must not depend on parsing quota data');
     const available=await resilient.json();
     assert.ok(available.pageData.projects.length>0);
     assert.equal(available.pageData.projectQuota,null);
-    assert.deepEqual(available.pageData.subscription.projects,{});
+    assert.ok(available.pageData.subscription.projects["github:https://github.com/example/alpha"].shares.unknown > 0);
 
   } finally {
     database.close();

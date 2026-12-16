@@ -71,8 +71,8 @@ const server = createServer(async (request, response) => {
       let body;
       if (url.pathname === '/api/capabilities') body = { apiVersion: 1, runtime: 'local', sources: ['local'], defaultSource: 'local', canRefresh: true };
       else if (url.pathname === '/api/page') {
-        const builder = createPageData(data, url.searchParams.get('query'));
-        for (const session of data.sessions) { builder.add(session); builder.addWeekly?.(session); }
+        const builder = createPageData(data, url.searchParams.get('query'), now);
+        for (const session of data.sessions) { builder.add(session); builder.addWeekly?.(session); builder.addSubscription?.(session); }
         body = builder.finish();
       } else if (url.pathname === '/api/quota') {
         if (url.searchParams.has('detail')) {
