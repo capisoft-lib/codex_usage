@@ -62,18 +62,19 @@
         <p class="subtitle" id="freshness" data-i18n="load.loading">Chargement des sessions locales…</p>
       </div>
       <nav class="header-quotas" aria-label="Quotas Codex" data-i18n-aria="quota.headerLabel">
-        <a class="header-quota" href="#quota" data-header-quota="five-hour">
+        <a class="header-quota" href="#quota" data-header-quota="five-hour" data-dashboard-quota="fiveHour">
           <span class="header-quota-label" data-i18n="quota.fiveHour">5 heures</span>
           <strong data-five-hour-remaining>—</strong>
           <span data-five-hour-reset>—</span>
           <span data-five-hour-countdown>—</span>
         </a>
-        <a class="header-quota" href="#quota" data-header-quota="weekly">
+        <a class="header-quota" href="#quota" data-header-quota="weekly" data-dashboard-quota="weekly">
           <span class="header-quota-label" data-i18n="quota.weekly">Hebdomadaire</span>
           <strong data-weekly-header-remaining>—</strong>
           <span data-weekly-header-reset>—</span>
           <span data-weekly-header-countdown>—</span>
         </a>
+        <a class="secondary-button settings-link header-quota-link" href="#quota" data-dashboard-quota-link data-i18n="settings.quotas" hidden>Quotas</a>
       </nav>
       <nav class="periods" aria-label="Période" data-i18n-aria="nav.period">
         <button data-period="weeklyQuota" data-i18n="period.weeklyQuota">WeeklyQuota</button>
@@ -270,8 +271,15 @@
                 <button id="notificationSettings" type="button" class="primary-button" aria-haspopup="dialog">Configurer les notifications</button>
               </section>
               <section class="settings-item">
+                <h3 id="dashboardQuotaHeading" data-i18n="settings.dashboardQuotaTitle">Affichage sur le site</h3>
+                <div class="quota-visibility-options" role="group" aria-labelledby="dashboardQuotaHeading">
+                  <label><input id="dashboardQuotaFiveHour" type="checkbox" data-dashboard-quota-setting="fiveHour" checked><span data-i18n="settings.showFiveHour">Afficher le quota sur 5 heures</span></label>
+                  <label><input id="dashboardQuotaWeekly" type="checkbox" data-dashboard-quota-setting="weekly" checked><span data-i18n="settings.showWeekly">Afficher le quota hebdomadaire</span></label>
+                </div>
+              </section>
+              <section class="settings-item">
                 <h3 data-i18n="settings.miniQuotaTitle">Fenêtre de quotas miniature</h3>
-                <div class="mini-quota-options" role="group" aria-label="Limites visibles" data-i18n-aria="settings.miniQuotaOptions">
+                <div class="quota-visibility-options" role="group" aria-label="Limites visibles" data-i18n-aria="settings.miniQuotaOptions">
                   <label><input id="miniQuotaFiveHour" type="checkbox" checked><span data-i18n="settings.showFiveHour">Afficher le quota sur 5 heures</span></label>
                   <label><input id="miniQuotaWeekly" type="checkbox" checked><span data-i18n="settings.showWeekly">Afficher le quota hebdomadaire</span></label>
                 </div>
@@ -382,14 +390,15 @@
     </a>
     <a class="mobile-quota-group" href="#quota" data-nav-section="quota">
       <svg class="mobile-quota-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
-      <div class="mobile-quota-text-box mobile-quota-labels">
+      <span class="mobile-quota-row" data-dashboard-quota="fiveHour">
         <span data-i18n="quota.fiveHourShort">5h</span>
+        <strong data-five-hour-mobile-remaining>—</strong>
+      </span>
+      <span class="mobile-quota-row" data-dashboard-quota="weekly">
         <span data-i18n="quota.weeklyShort">Weekly</span>
-      </div>
-      <div class="mobile-quota-text-box mobile-quota-values">
-        <span><span data-five-hour-mobile-remaining>—</span></span>
-        <span><span data-quota-nav-remaining>—</span><span data-quota-nav-reset></span><span data-quota-nav-countdown></span></span>
-      </div>
+        <strong data-quota-nav-remaining>—</strong>
+      </span>
+      <span class="mobile-quota-link" data-dashboard-quota-link data-i18n="settings.quotas" hidden>Quotas</span>
     </a>
     <a class="sidenav-link" href="#conversations" data-nav-section="conversations">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v9H8l-3 3V6z"/></svg>

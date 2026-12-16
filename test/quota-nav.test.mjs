@@ -13,7 +13,7 @@ const clockStart = source.indexOf("function syncQuotaClock(");
 const clockSource = source.slice(clockStart, source.indexOf("\nsetInterval(", clockStart));
 const resetTime = Date.parse("2026-08-31T12:00:00.000Z");
 
-function navigation(quota) {
+function navigation(quota, dashboardQuotaVisibility = { fiveHour: true, weekly: true }) {
   let now = resetTime - 1;
   class ClockDate extends Date {
     constructor(...args) { super(...(args.length ? args : [now])); }
@@ -27,7 +27,7 @@ function navigation(quota) {
     "quota.awaitingShort": "Awaiting data", "quota.awaitingObservation": "Waiting for the first Codex observation",
   };
   const context = vm.createContext({
-    Date: ClockDate, Intl, Number, state, quotaCountdownParts, sameQuotaReset,
+    Date: ClockDate, Intl, Number, state, dashboardQuotaVisibility, quotaCountdownParts, sameQuotaReset,
     shortQuotaDisplay: (quota) => shortQuotaDisplay(quota, now),
     quotaCountdownText, quotaRemainingPercent,
     clockOptions: (options) => options,
@@ -81,4 +81,23 @@ test("missing or invalid five-hour reset dates never invent a countdown or reset
     assert.equal(nav.text("[data-five-hour-reset]"), "—");
     assert.equal(nav.text("[data-five-hour-countdown]"), "—");
   }
+});
+
+test("the quota link describes only the selected summaries and stays usable when both are hidden", () => {
+  const visibility = { fiveHour: false, weekly: true };
+  const nav = navigation({ remainingPercent: 90, resetsAt: new Date(resetTime).toISOString() }, visibility);
+  const linkLabel = () => nav.element('[data-nav-section="quota"]').attributes["aria-label"];
+  nav.tick(resetTime - 1);
+  assert.match(linkLabel(), /^Weekly quota, 80% remaining/);
+  assert.doesNotMatch(linkLabel(), /5 hours/);
+
+  visibility.fiveHour = true;
+  visibility.weekly = false;
+  nav.tick(resetTime - 1);
+  assert.match(linkLabel(), /^Weekly quota, 5 hours, 90% remaining/);
+  assert.doesNotMatch(linkLabel(), /80% remaining/);
+
+  visibility.fiveHour = false;
+  nav.tick(resetTime - 1);
+  assert.equal(linkLabel(), "Weekly quota");
 });

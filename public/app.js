@@ -42,6 +42,7 @@ function callCount(calls) { return calls?.summary?.count ?? calls.length; }
 const POLL_INTERVAL_MS = 15_000;
 const CUSTOM_RANGE_KEY = "codex-usage-custom-range";
 const DATA_MODE_KEY = "codex-usage-data-mode";
+const DASHBOARD_QUOTA_VISIBILITY_KEY = "codex-usage-dashboard-quota-visibility-v1";
 const MINI_QUOTA_VISIBILITY_KEY = "codex-usage-mini-quota-visibility-v1";
 const TIME_FORMAT_KEY = "codex-usage-time-format";
 const HOSTED_RUNTIME_HINT = location.pathname?.startsWith("/dashboard/") || new URLSearchParams(location.search).get("hosted") === "1";
@@ -482,16 +483,27 @@ const formatDate = (value) => new Intl.DateTimeFormat(locale(), clockOptions({ d
 const PWA_INSTALL_TOAST_DISMISSED_KEY = "codex-usage-pwa-install-toast-dismissed-v1";
 const PWA_INSTALLED_KEY = "codex-usage-pwa-installed";
 
-function loadMiniQuotaVisibility() {
+function loadQuotaVisibility(key) {
   try {
-    const stored = JSON.parse(localStorage.getItem(MINI_QUOTA_VISIBILITY_KEY));
-    const fiveHour = stored?.fiveHour !== false;
-    const weekly = stored?.weekly !== false;
-    return fiveHour || weekly ? { fiveHour, weekly } : { fiveHour: true, weekly: false };
+    const stored = JSON.parse(localStorage.getItem(key));
+    return { fiveHour: stored?.fiveHour !== false, weekly: stored?.weekly !== false };
   } catch { return { fiveHour: true, weekly: true }; }
 }
 
-const miniQuotaVisibility = loadMiniQuotaVisibility();
+const dashboardQuotaVisibility = loadQuotaVisibility(DASHBOARD_QUOTA_VISIBILITY_KEY);
+const miniQuotaVisibility = loadQuotaVisibility(MINI_QUOTA_VISIBILITY_KEY);
+if (!miniQuotaVisibility.fiveHour && !miniQuotaVisibility.weekly) miniQuotaVisibility.fiveHour = true;
+
+function syncDashboardQuotaVisibilityUi() {
+  for (const input of $$("[data-dashboard-quota-setting]")) {
+    input.checked = dashboardQuotaVisibility[input.dataset.dashboardQuotaSetting];
+  }
+  for (const element of $$("[data-dashboard-quota]")) {
+    element.hidden = !dashboardQuotaVisibility[element.dataset.dashboardQuota];
+  }
+  const anyVisible = dashboardQuotaVisibility.fiveHour || dashboardQuotaVisibility.weekly;
+  for (const link of $$("[data-dashboard-quota-link]")) link.hidden = anyVisible;
+}
 
 function saveMiniQuotaVisibility() {
   try { localStorage.setItem(MINI_QUOTA_VISIBILITY_KEY, JSON.stringify(miniQuotaVisibility)); }
@@ -1072,8 +1084,6 @@ function renderQuotaNav() {
   const resetText = resetAt ? resetAt.toLocaleString(locale(), clockOptions({ dateStyle: "medium", timeStyle: "short" })) : "";
   const countdownText = resetAt ? formatQuotaCountdown(resetAt) : "";
   $$("[data-quota-nav-remaining]").forEach((element) => { element.textContent = remainingText; });
-  $$("[data-quota-nav-reset]").forEach((element) => { element.textContent = resetText; });
-  $$("[data-quota-nav-countdown]").forEach((element) => { element.textContent = countdownText; });
   $$("[data-weekly-header-remaining]").forEach((element) => { element.textContent = remainingText; });
   $$("[data-weekly-header-reset]").forEach((element) => { element.textContent = resetText || "—"; });
   $$("[data-weekly-header-countdown]").forEach((element) => { element.textContent = countdownText || "—"; });
@@ -1095,10 +1105,9 @@ function renderQuotaNav() {
   $$('[data-header-quota="five-hour"]').forEach((link) => { link.setAttribute("aria-label", fiveHourAria.join(", ")); });
   $$('[data-nav-section="quota"]').forEach((link) => {
     const parts = [t("nav.quota")];
-    if (weeklyQuota) parts.push(remainingText);
-    if (resetText) parts.push(resetText);
-    if (countdownText) parts.push(countdownText);
-    link.setAttribute("aria-label", [...parts, ...fiveHourAria].join(", "));
+    if (dashboardQuotaVisibility.weekly && weeklyQuota) parts.push(remainingText, ...[resetText, countdownText].filter(Boolean));
+    if (dashboardQuotaVisibility.fiveHour) parts.push(...fiveHourAria);
+    link.setAttribute("aria-label", parts.join(", "));
   });
   state.renderedQuotaReset = weeklyQuota?.resetsAt || null;
 }
@@ -2569,6 +2578,16 @@ $("#timeFormatSelect")?.addEventListener("change", (event) => {
   catch { /* The selection remains active for this tab. */ }
   render();
 });
+for (const input of $$("[data-dashboard-quota-setting]")) {
+  input.addEventListener("change", () => {
+    dashboardQuotaVisibility[input.dataset.dashboardQuotaSetting] = input.checked;
+    try { localStorage.setItem(DASHBOARD_QUOTA_VISIBILITY_KEY, JSON.stringify(dashboardQuotaVisibility)); }
+    catch { /* The choices remain active for this tab. */ }
+    syncDashboardQuotaVisibilityUi();
+    renderQuotaNav();
+  });
+}
+syncDashboardQuotaVisibilityUi();
 for (const [selector, key] of [["#miniQuotaFiveHour", "fiveHour"], ["#miniQuotaWeekly", "weekly"]]) {
   $(selector)?.addEventListener("change", (event) => {
     const otherKey = key === "fiveHour" ? "weekly" : "fiveHour";
