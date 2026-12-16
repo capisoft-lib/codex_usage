@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2 — 2026-12-16
+
+- Show **Subscription Price** under API Cost in Overview and Projects. Configure the monthly amount and billing renewal day in Settings → Costs.
+- Allocate each billing cycle's fee using observed quota consumption, including usage after banked and automatic resets. Date filters show the matching portion of each cycle.
+- Mark the current cycle as provisional, show shared usage as unallocated, and keep project API costs available when quota history is missing or malformed.
+
 ## 1.8.1 — 2026-12-16
 
 - Label API costs, session counts, and token totals on the project lists in Overview and Projects.

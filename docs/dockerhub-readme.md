@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard.
 
-[**Stable release 1.8.1**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.1) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.8.2**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.2) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ## Donate
 
@@ -22,9 +22,9 @@ If you like this project and want to support its ongoing development, you can [b
 - project, model, period, usage, and conversation filters;
 - nine interface languages.
 
-## New in 1.8.1
+## New in 1.8.2
 
-Project lists label API costs, sessions, and tokens. Open a project to see its weekly quota and estimated subscription share. In Conversations, sort indicators appear before Calls, Tokens, and API cost.
+Project lists show **Subscription Price** under **API Cost**. Enter the monthly fee and renewal day in **Settings → Costs**. The estimate uses quota consumption across billing cycles and includes usage after free banked or automatic resets. The date filter shows the portion attributable to the selected dates.
 
 ## Included from 1.8.0
 
@@ -90,21 +90,21 @@ Restore historical usage from Codex's compressed `.jsonl.zst` archives without e
 
 The public image supports Linux AMD64 and ARM64 and runs as a non-root user:
 
-Use `1.8.1` or `latest` for the dashboard and `1.8.1-agent` or `agent` for the headless collector. The `1.8.0` and `1.8.0-agent` tags are available for rollback.
+Use `1.8.2` or `latest` for the dashboard and `1.8.2-agent` or `agent` for the headless collector. The `1.8.1` and `1.8.1-agent` tags are available for rollback.
 
 ```text
-capitaine/codex-usage-dashboard:1.8.1
+capitaine/codex-usage-dashboard:1.8.2
 ```
 
 ```bash
-docker pull capitaine/codex-usage-dashboard:1.8.1
+docker pull capitaine/codex-usage-dashboard:1.8.2
 docker compose up -d
 ```
 
 Inspect the published multi-platform manifest and digest:
 
 ```text
-docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.8.1
+docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.8.2
 ```
 
 The published manifests include SBOM and provenance attestations. See the [full README](https://github.com/capisoft-lib/codex_usage#readme) for scoped read-only mounts, PowerShell/macOS/Linux commands, Compose configuration, and hardened deployment examples.
