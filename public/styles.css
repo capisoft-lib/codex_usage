@@ -884,7 +884,8 @@ body[data-page="quota"] .cost-chart.is-hourly .chart-column:first-child label { 
   box-shadow: inset 3px 0 0 var(--accent-active);
 }
 .project-name { overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.project-value { font-size: 13px; font-weight: 750; }
+.project-value { display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 750; white-space: nowrap; }
+.project-value-label { color: var(--muted); font-size: 10px; font-weight: 500; }
 .project-meta { grid-column: 1 / -1; color: var(--subtle); font-size: 10px; font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; }
 .project-allocation { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .project-weekly { color: var(--accent); font-weight: 650; }
@@ -1087,6 +1088,7 @@ th:first-child, th:nth-child(2), th:nth-child(3), th:nth-child(4), th:nth-child(
 th:first-child .sort-button, th:nth-child(2) .sort-button, th:nth-child(3) .sort-button, th:nth-child(4) .sort-button, th:nth-child(5) .sort-button { justify-content: flex-start; }
 .sort-button:hover, .sort-button.active { color: var(--accent); }
 .sort-button i { width: 8px; font-style: normal; }
+.sort-button:is([data-sort="calls"], [data-sort="tokens"], [data-sort="cost"]) i { order: -1; }
 .sort-button.active i::after { content: "↓"; }
 .sort-button.active[data-direction="asc"] i::after { content: "↑"; }
 td { padding: 13px 18px; border-top: 1px solid var(--line); text-align: right; font-size: 12px; white-space: nowrap; }
