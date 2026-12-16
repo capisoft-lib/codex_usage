@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v41-panel-spacing`;
+const CACHE_NAME = `${CACHE_PREFIX}v42-machines-settings`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",

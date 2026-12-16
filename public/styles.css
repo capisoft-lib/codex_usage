@@ -389,9 +389,9 @@ body[data-page="settings"] .periods { display: none; }
 .settings-link { width: fit-content; text-decoration: none; }
 .pwa-install-button { justify-self: start; }
 .pwa-install-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
-.node-list { display: grid; gap: 8px; }
-.node-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.node-row:first-child { border-top: 0; padding-top: 0; }
+.settings-machines-heading { flex-wrap: wrap; gap: 10px 16px; }
+.node-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.node-list .node-pill { max-width: 100%; overflow-wrap: anywhere; }
 .eyebrow {
   margin: 0 0 6px;
   color: var(--accent);
