@@ -646,10 +646,10 @@ function currentProjectQuota() {
 function projectQuotaMarkup(quota, key, showReadings = false) {
   const reading = Date.parse(quota?.resetsAt) > Date.now() ? quota.projects?.[key] : null;
   if (!reading) return showReadings ? `<span class="project-allocation project-subscription">${escapeHtml(t("projects.quotaUnavailable"))}</span>` : "";
-  const delta = new Intl.NumberFormat(locale(), {maximumFractionDigits:4}).format(reading.delta);
+  const attributed = Number.isFinite(reading.attributedPercent);
+  if (!attributed && !reading.belowResolution) return "";
   const label = reading.belowResolution ? t("projects.quotaBelowResolution")
-    : Number.isFinite(reading.attributedPercent) ? t("projects.quotaAttributed", { n:delta })
-    : t("projects.quotaAccountChange", { n:delta });
+    : t("projects.quotaAttributed", { n: new Intl.NumberFormat(locale(), {maximumFractionDigits:4}).format(reading.attributedPercent) });
   const formatPercent = n => new Intl.NumberFormat(locale(), {style:"percent", maximumFractionDigits:4}).format(n / 100);
   const range = t("projects.quotaReadings", { before:formatPercent(reading.beforePercent), after:formatPercent(reading.afterPercent), start:formatDate(new Date(reading.beforeAt)), end:formatDate(new Date(reading.afterAt)) });
   const cost = projectSubscriptionCost(reading, state.subscriptionAmounts[quota.plan]);
@@ -657,7 +657,7 @@ function projectQuotaMarkup(quota, key, showReadings = false) {
     ? t(reading.belowResolution ? "projects.subscriptionThreshold" : "projects.subscriptionProrated", {
       amount:new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"}).format(cost),
     }) : "";
-  const scope = Number.isFinite(reading.attributedPercent) ? t("projects.quotaAttributionScope") : "";
+  const scope = attributed ? t("projects.quotaAttributionScope") : "";
   const details = showReadings ? `<span class="project-subscription">${escapeHtml([range, scope].filter(Boolean).join(" · "))}</span>` : "";
   return `<span class="project-allocation" title="${escapeHtml([range, scope].filter(Boolean).join(" · "))}"><span class="project-weekly">${escapeHtml(label)}</span>${allocation ? `<span class="project-subscription">${escapeHtml(allocation)}</span>` : ""}${details}</span>`;
 }
