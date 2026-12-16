@@ -98,6 +98,23 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     const grouped = await (await route.GET(request({...query,view:'projects',projectGroups:[{id:'all',name:'Both',members:['github:https://github.com/example/alpha','name:beta']}]}))).json();
     assert.deepEqual(Object.keys(grouped.pageData.projectQuota.projects),['group:all']);
     assert.equal(grouped.pageData.projectQuota.projects['group:all'].delta,1);
+    const annualProjects = { view:'projects', start: new Date(Date.parse(now) - 365 * 86400000).toISOString(), end:now,
+      billingDay:new Date(now).getUTCDate(), pricing:{asOf:now}, projectGroups:[{id:'all',name:'Both',members:['github:https://github.com/example/alpha','name:beta']}] };
+    let before = sessionQueries;
+    const annual = await (await route.GET(request(annualProjects))).json();
+    const combinedReads = sessionQueries - before;
+    before = sessionQueries;
+    const projectsFirst = await (await route.GET(request({...annualProjects,projectSubscription:'omit'}))).json();
+    assert.deepEqual(projectsFirst.pageData.projects, annual.pageData.projects);
+    assert.deepEqual(projectsFirst.pageData.projectQuota, annual.pageData.projectQuota);
+    assert.equal(projectsFirst.pageData.subscription, undefined);
+    assert.equal(sessionQueries - before, combinedReads - 1, 'Project rows do not wait for the subscription scan');
+    before = sessionQueries;
+    const deferred = await (await route.GET(request({...annualProjects,projectSubscription:'only'}))).json();
+    assert.deepEqual(deferred.pageData.subscription, annual.pageData.subscription);
+    assert.ok(deferred.pageData.subscription.projects['group:all']);
+    assert.equal(deferred.pageData.projects, undefined);
+    assert.equal(sessionQueries - before, 1, 'The deferred request only scans subscription activity');
     const list=await (await route.GET(request({...query,view:"conversations",page:2,pageSize:20}))).json();
     assert.equal(list.sessions.length,20);assert.equal(list.pageData.total,501);assert.equal(list.pageData.page,2);assert.ok(list.pageData.filters.models.includes("old-model"));
     const detail=await (await route.GET(request({...query,view:"detail",id:"a:0001"}))).json();assert.equal(detail.sessions.length,1);assert.equal(detail.sessions[0].calls.length,1);

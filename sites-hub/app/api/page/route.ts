@@ -45,9 +45,11 @@ export async function GET(request: Request) {
       const status = recapSnapshot ? (recapSnapshot.rebuilt ? 'rebuilt' : 'ready') : 'fallback';
       recapTiming = `recap-rollups;dur=${Math.round(performance.now()-start)};desc="${status}"`;
     }
-    const useCurrentObservations = subscriptionCostsRequested(parsed);
-    const fullHistory = useCurrentObservations && (parsed.start == null || Date.parse(parsed.start) === 0);
-    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, useCurrentObservations, useCurrentObservations);
+    const needsSubscription = subscriptionCostsRequested(parsed);
+    const projectView = ['overview','projects'].includes(parsed?.view);
+    const quotaHistory = projectView || needsSubscription;
+    const fullHistory = quotaHistory && (parsed.start == null || Date.parse(parsed.start) === 0);
+    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, quotaHistory, quotaHistory);
     let builder;
     try { builder = createPageData(metadata, raw, now); } catch { return json({error:'Filtres invalides.'},400); }
     if (builder.query.view === 'project-groups') {
@@ -68,7 +70,7 @@ export async function GET(request: Request) {
     const headers: Record<string, string> = {ETag:etag, 'Cache-Control':'private, no-cache', Vary:'Cookie, OAI-Authenticated-User-Id'};
     if (recapTiming) headers['Server-Timing'] = recapTiming;
     const unchanged = matchesQuotaEtag(request.headers.get('if-none-match'),etag);
-    if ((!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+    if (q.projectSubscription !== 'only' && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
     }
     if (unchanged) return new Response(null,{status:304,headers});
@@ -78,7 +80,7 @@ export async function GET(request: Request) {
     }
     const nodes = new Map(metadata.nodes.filter(n=>!n.revokedAt).map(n=>[n.id,n]));
     if(q.view !== 'settings') {
-      await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{
+      if (q.projectSubscription !== 'only') await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{
         builder.add({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id,nodeAlias:nodes.get(row.node_id)?.alias});
       },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),recap:q.view === 'statistics',includeTurns:!q.pricingCompact && q.view !== 'statistics',buckets:q.buckets,prepareCache:false});
       if (builder.weekly) await readSessionSlices(db(),owner,new Date(builder.weekly.scanFrom).toISOString(),new Date(builder.weekly.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
@@ -95,7 +97,7 @@ export async function GET(request: Request) {
       // Ingestion and quota updates can advance the revision during a long
       // history read. The completed summaries remain useful, but must never
       // be cached as an exact representation of the starting revision.
-      if((await quotaMetadataForOwner(owner, false, useCurrentObservations, useCurrentObservations)).revision !== metadata.revision) {
+      if((await quotaMetadataForOwner(owner, false, quotaHistory, quotaHistory)).revision !== metadata.revision) {
         return Response.json(builder.finish(), {headers: {'Cache-Control':'private, no-store', Vary:headers.Vary}});
       }
     }

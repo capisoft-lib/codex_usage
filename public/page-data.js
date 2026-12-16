@@ -18,6 +18,7 @@ export function parsePageQuery(value, now = new Date()) {
   if (['id','node','model','projectFilter'].some(key=>q[key]!=null && typeof q[key]!=='string') || (q.folders!=null && (!Array.isArray(q.folders) || q.folders.some(value=>typeof value!=='string')))) throw new Error('Invalid filters');
   if (q.pricingCompact != null && typeof q.pricingCompact !== 'boolean') throw new Error('Invalid pricing report');
   if (q.conversationSubscription != null && typeof q.conversationSubscription !== 'boolean') throw new Error('Invalid cost visibility');
+  if (q.projectSubscription != null && (!['overview', 'projects'].includes(q.view) || !['omit', 'only'].includes(q.projectSubscription))) throw new Error('Invalid project cost request');
   const start = q.start == null ? -Infinity : Date.parse(q.start);
   const end = q.end == null ? Infinity : Date.parse(q.end);
   if (Number.isNaN(start) || Number.isNaN(end) || start > end) throw new Error('Invalid range');
@@ -31,7 +32,7 @@ export function pageMetadata(data) {
 }
 
 export function subscriptionCostsRequested(query) {
-  return ['overview', 'projects'].includes(query?.view)
+  return (['overview', 'projects'].includes(query?.view) && query.projectSubscription !== 'omit')
     || (query?.view === 'conversations' && query.conversationSubscription === true);
 }
 
@@ -141,7 +142,7 @@ export function createPageData(metadata, query, now = new Date()) {
   const projectView = ['overview', 'projects'].includes(q.view);
   const conversationSubscription = q.view === 'conversations' && q.conversationSubscription === true;
   const activityModel = conversationSubscription && q.model !== 'all' ? q.model || null : null;
-  const weekly = projectView ? projectQuotaWindow(metadata, q.start, q.end, now) : null;
+  const weekly = projectView && q.projectSubscription !== 'only' ? projectQuotaWindow(metadata, q.start, q.end, now) : null;
   const billingDay = normalizeBillingDay(q.billingDay);
   const timeZone = typeof q.billingTimeZone === 'string' && q.billingTimeZone.length <= 80 ? q.billingTimeZone : 'UTC';
   const needsSubscription = subscriptionCostsRequested(q);
@@ -189,7 +190,7 @@ export function createPageData(metadata, query, now = new Date()) {
       if (bounds[0] <= bounds[1]) projectCallBounds.set(key, bounds);
     },
     add(session) {
-      if (q.view === 'settings') return;
+      if (q.view === 'settings' || q.projectSubscription === 'only') return;
       if (q.view === 'project-groups') {
         const identity = projectIdentity(session, q.unknownProject || 'No project');
         projectCatalog.set(identity.key, identity);
@@ -246,6 +247,7 @@ export function createPageData(metadata, query, now = new Date()) {
       }
     },
     finish() {
+      if (q.projectSubscription === 'only') return { ...data, pageData: {view:q.view, subscription:{projects:Object.fromEntries(subscription.finish())}} };
       if (q.view === "project-groups") return { ...data, sessions: [], pageData: { view: q.view, projectCatalog: [...projectCatalog.values()] } };
       const filters = { models: [...models].sort(), folders: [...folders].sort() };
       if (q.pricingCompact) return { ...data, sessions: [], pageData: { view:q.view, filters, ...pricingFields() } };
