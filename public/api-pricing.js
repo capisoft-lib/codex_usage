@@ -46,7 +46,7 @@ export function apiFastMultiplierFor(pricing, model, serviceTier, timestamp = nu
   return custom || serviceTierRate(resolved.rate, serviceTier, resolved.day).multiplier;
 }
 
-export function apiCostOfCalls(calls = [], pricing = mergeApiPricing()) {
+export function apiCostOfCalls(calls = [], pricing = mergeApiPricing(), { totalsOnly = false } = {}) {
   const result = {
     cost: 0, freshInputCost: 0, cachedInputCost: 0, cacheWriteCost: 0, outputCost: 0,
     standardCost: 0, fastPremiumCost: 0, fastCalls: 0, unsupportedFastCalls: 0,
@@ -108,6 +108,7 @@ export function apiCostOfCalls(calls = [], pricing = mergeApiPricing()) {
     const boundary = pricing.mode === "historical" && (resolved.boundaryDay || speed.boundaryDay || (fast && rate.fastLongContextFrom === resolved.day));
     if (boundary) result.boundaryCalls += 1;
     if (pricing.mode === "custom" || rate?.evidence === "reconstructed" || boundary || unobservedWrites) result.estimatedCalls += 1;
+    if (totalsOnly) continue;
     const id = pricing.mode === "custom" ? `custom:${price.key}` : rate.id;
     result.ratesUsed[id] = (result.ratesUsed[id] || 0) + 1;
     const bucketKey = JSON.stringify([id, tier, longContext, price.input, price.cached, price.output, rate?.cacheWriteMultiplier || 1, multiplier]);

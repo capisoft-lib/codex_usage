@@ -7,7 +7,7 @@ import { weeklyQuotaPeriods, quotaRemainingPercent, shortQuotaDisplay, quotaCoun
 import { quotaMetadata } from "./quota-data.js";
 import { createPageData } from "./page-data.js";
 import { SUBSCRIPTION_AMOUNTS_KEY, normalizeSubscriptionAmounts, subscriptionPlan } from "./project-allocation.js";
-import { SUBSCRIPTION_BILLING_KEY, normalizeBillingDay, subscriptionAmount } from "./subscription-cost.js";
+import { SUBSCRIPTION_BILLING_KEY, normalizeBillingDay, subscriptionAmount, subscriptionWeights } from "./subscription-cost.js";
 import { quotaPlanSegment } from "./quota-plans.js";
 import { sameQuotaReset } from "./quota-periods.js";
 import { mergeCreditBalanceHistory } from "./credit-balance.js";
@@ -1793,7 +1793,10 @@ function renderTable(sessions) {
     const haystack = normalizeSearch(`${sessionTitle(session)} ${session.tableNode} ${session.tableProject} ${session.tableModel} ${profileSearch} ${session.cwd || ""}`);
     return session.usage.totalTokens >= state.usageThreshold && (!query || haystack.includes(query));
   });
-  filtered.sort((left, right) => compareSessions(left, right) * (state.sortDirection === "asc" ? 1 : -1));
+  if (!pagination) {
+    for (const row of filtered) row.sortValue = sessionSortValue(row);
+    filtered.sort(compareSessions);
+  }
 
   const totalPages = Math.max(1, Math.ceil((pagination?.total ?? filtered.length) / state.pageSize));
   state.page = Math.min(Math.max(1, state.page), totalPages);
@@ -1841,21 +1844,27 @@ function normalizeSearch(value) {
   return String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(locale()).trim();
 }
 
+function sessionSortValue(row) {
+  switch (state.sortKey) {
+    case "title": return sessionTitle(row);
+    case "node": return row.tableNode;
+    case "project": return row.tableProject;
+    case "model": return row.tableModel;
+    case "lastCall": return Date.parse(row.tableLastCall) || 0;
+    case "exchanges": return row.exchanges;
+    case "calls": return row.modelCalls;
+    case "duration": return row.durationMs;
+    case "cost": return row.tableCost.ratedCalls ? row.tableCost.cost : null;
+    case "subscription": return subscriptionAmount(row.subscription, state.subscriptionAmounts, subscriptionPlan(state.data?.weeklyQuota));
+    default: return row.usage.totalTokens;
+  }
+}
+
 function compareSessions(left, right) {
-  const values = {
-    title: [sessionTitle(left), sessionTitle(right)],
-    node: [left.tableNode, right.tableNode],
-    project: [left.tableProject, right.tableProject],
-    model: [left.tableModel, right.tableModel],
-    lastCall: [Date.parse(left.tableLastCall) || 0, Date.parse(right.tableLastCall) || 0],
-    exchanges: [left.exchanges, right.exchanges],
-    calls: [left.modelCalls, right.modelCalls],
-    tokens: [left.usage.totalTokens, right.usage.totalTokens],
-    duration: [left.durationMs, right.durationMs],
-    cost: [left.tableCost.cost, right.tableCost.cost],
-  }[state.sortKey] || [left.usage.totalTokens, right.usage.totalTokens];
-  if (typeof values[0] === "string") return values[0].localeCompare(values[1], locale(), { sensitivity: "base" });
-  return values[0] - values[1];
+  const values = [left.sortValue,right.sortValue];
+  if ((values[0] == null) !== (values[1] == null)) return values[0] == null ? 1 : -1;
+  const order = typeof values[0] === "string" ? values[0].localeCompare(values[1], locale(), { sensitivity: "base" }) : values[0] - values[1];
+  return (order || left.id.localeCompare(right.id)) * (state.sortDirection === "asc" ? 1 : -1);
 }
 
 async function openDrawer(id) {
@@ -2404,6 +2413,8 @@ function pageQuery(view = state.view, id = null) {
     ...(projectView || (view === "conversations" && state.priceVisibility.subscription)
       ? { billingDay:state.billingDay, billingTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
     ...(view === "conversations" ? { conversationSubscription:state.priceVisibility.subscription } : {}),
+    ...(view === "conversations" && state.sortKey === "subscription" && state.priceVisibility.subscription
+      ? { subscriptionWeights:subscriptionWeights(state.subscriptionAmounts) } : {}),
     node:clearTableFilters ? "all" : state.node, model:clearTableFilters ? "all" : state.model, folders:clearTableFilters ? [] : [...state.folders].sort(), search:clearTableFilters ? "" : state.query, usageThreshold:clearTableFilters ? 0 : state.usageThreshold,
     page:state.page, pageSize:state.pageSize, sortKey:state.sortKey, sortDirection:state.sortDirection,
     project:state.selectedProject?.key, locale:locale(), unknownProject:t("projects.unknown"), untitled:t("conversation.untitled"), localNode:t("node.local"),
@@ -2696,7 +2707,8 @@ $("#subscriptionForm").addEventListener("submit", (event) => {
 });
 $$("[data-price-setting]").forEach(input => input.addEventListener("change", () => {
   state.priceVisibility[input.dataset.priceSetting] = input.checked;
-  if (!state.priceVisibility.api && state.sortKey === "cost") {
+  if ((!state.priceVisibility.api && state.sortKey === "cost") ||
+      (!state.priceVisibility.subscription && state.sortKey === "subscription")) {
     state.sortKey = "lastCall";
     state.sortDirection = "desc";
     state.page = 1;

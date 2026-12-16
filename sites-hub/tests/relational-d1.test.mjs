@@ -79,7 +79,7 @@ test("real workerd D1 supports relational migrations, atomic ingest and grouped 
     assert.equal((await refreshProjectDays(db,{node:'n'}).run()).meta.changes,1);
     assert.equal((await refreshProjectDays(db,{owner:'owner'}).run()).meta.changes,0);
     await projects(false);
-    for (const options of [{}, {sortKey:'calls',usageThreshold:500}, {sortKey:'title',search:'Conversation'}]) {
+    for (const options of [{}, {sortKey:'cost'}, {sortKey:'subscription'}, {sortKey:'subscription',search:'Conversation'}, {sortKey:'calls',usageThreshold:500}, {sortKey:'title',search:'Conversation'}]) {
       const builder = createPageData({}, {view:'conversations',start:'2026-01-01',billingTimeZone:'Europe/Paris',
         conversationSubscription:true,model:call.model,...options},new Date('2026-12-01'));
       const nodes = new Map([['n',{alias:'PC'}]]);

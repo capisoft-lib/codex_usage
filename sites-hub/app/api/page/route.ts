@@ -1,4 +1,4 @@
-import { conversationIndexStatement, selectConversationPage, needsConversationIndex, canPageConversations, conversationStatements, applyConversationPage } from '../../../../src/storage/conversation-page.mjs';
+import { conversationIndexStatements, selectConversationPage, needsConversationIndex, canPageConversations, conversationStatements, applyConversationPage } from '../../../../src/storage/conversation-page.mjs';
 import { migrateLegacySessions } from '../../../lib/session-reader';
 import { waitUntil } from 'cloudflare:workers';
 import { projectSubscriptionStatement, applyProjectSubscription, projectListStatement, applyProjectList, projectListQuery, readProjectList, readProjectSubscription, refreshProjectBacklog } from '../../../../src/storage/project-rollups.mjs';
@@ -87,12 +87,12 @@ export async function GET(request: Request) {
         const legacy = database.prepare(`SELECT 1 FROM mesh_sessions s JOIN mesh_nodes n ON n.id=s.node_id
           WHERE s.relational_version=0 AND n.owner_id=? AND n.revoked_at IS NULL LIMIT 1`).bind(owner);
         const indexed = needsConversationIndex(preliminary.query);
-        const statements = indexed ? [conversationIndexStatement(database,owner,preliminary.query)]
+        const statements = indexed ? conversationIndexStatements(database,owner,preliminary)
           : conversationStatements(database,owner,preliminary);
         const [pending,...results] = await database.batch([legacy,...query.statements,...statements]);
         if (!pending.results.length) {
           const metadata = await query.finish(results.splice(0,query.statements.length));
-          conversationSnapshot = {started,metadata,index:indexed ? results[0] : null,results:indexed ? null : results};
+          conversationSnapshot = {started,metadata,index:indexed ? results : null,results:indexed ? null : results};
         }
       }
     }

@@ -64,7 +64,7 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     globalThis[`${globalsKey}Metadata`] = usage.quotaMetadataForOwner;
     globalThis[`${globalsKey}MetadataQuery`] = usage.quotaMetadataQuery;
     const route = await load("../app/api/page/route.ts", prefix + `
-      import { conversationIndexStatement, selectConversationPage, needsConversationIndex, canPageConversations, conversationStatements, applyConversationPage } from ${JSON.stringify(new URL("../../src/storage/conversation-page.mjs", import.meta.url).href)};
+      import { conversationIndexStatements, selectConversationPage, needsConversationIndex, canPageConversations, conversationStatements, applyConversationPage } from ${JSON.stringify(new URL("../../src/storage/conversation-page.mjs", import.meta.url).href)};
       import { projectSubscriptionStatement, applyProjectSubscription, projectListStatement, applyProjectList, projectListQuery, readProjectList, readProjectSubscription } from ${JSON.stringify(new URL("../../src/storage/project-rollups.mjs", import.meta.url).href)};
       const waitUntil = () => {}, refreshProjectBacklog = () => {};
       import { DAY_MS } from ${JSON.stringify(new URL("../../src/storage/daily-rollups.mjs", import.meta.url).href)};
@@ -135,6 +135,12 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.equal(batchCalls-beforeList,1);
     const list = await listResponse.json();
     assert.ok(list.sessions.every(row => row.subscription && row.id.startsWith('a:')));
+    const beforeRanking = batchCalls;
+    const ranked = await (await route.GET(request({...query,view:'conversations',sortKey:'subscription',page:2,pageSize:20,conversationSubscription:true}))).json();
+    assert.equal(batchCalls-beforeRanking,2);
+    assert.equal(ranked.pageData.total,501);
+    assert.equal(ranked.sessions.length,20);
+    assert.ok(ranked.sessions.every(row => row.subscription && row.id.startsWith('a:')));
     const searched = await (await route.GET(request({...query,view:'conversations',search:'alpha',sortKey:'title',page:2,pageSize:20,conversationSubscription:true}))).json();
     assert.equal(searched.pageData.total,300);
     assert.equal(searched.sessions.length,20);

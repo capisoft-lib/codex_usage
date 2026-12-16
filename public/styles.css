@@ -1092,7 +1092,8 @@ th:first-child, th:nth-child(2), th:nth-child(3), th:nth-child(4), th:nth-child(
 th:first-child .sort-button, th:nth-child(2) .sort-button, th:nth-child(3) .sort-button, th:nth-child(4) .sort-button, th:nth-child(5) .sort-button { justify-content: flex-start; }
 .sort-button:hover, .sort-button.active { color: var(--accent); }
 .sort-button i { width: 8px; font-style: normal; }
-.sort-button:is([data-sort="calls"], [data-sort="tokens"], [data-sort="cost"]) i { order: -1; }
+.sort-button:is([data-sort="calls"], [data-sort="tokens"], [data-sort="cost"], [data-sort="subscription"]) i { order: -1; }
+.sort-button[data-sort="subscription"] { white-space: normal; text-align: right; }
 .sort-button.active i::after { content: "↓"; }
 .sort-button.active[data-direction="asc"] i::after { content: "↑"; }
 td { padding: 13px 18px; border-top: 1px solid var(--line); text-align: right; font-size: 12px; white-space: nowrap; }

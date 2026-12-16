@@ -93,6 +93,14 @@ export function createSubscriptionCost(data, { start, end, billingDay, timeZone 
   return { scan, billingCycleStart:current.start, add, finish };
 }
 
+// Only ratios are needed for cross-plan ordering. Keep the actual monthly
+// amounts out of request URLs, logs and server-side cache keys.
+export function subscriptionWeights(amounts) {
+  const scale = Math.max(0, ...Object.values(amounts)) || 1;
+  return Object.fromEntries(Object.entries(amounts).map(([plan, amount]) =>
+    [plan, amount === null ? null : amount / scale]));
+}
+
 export function subscriptionAmount(allocation, monthlyAmounts, currentPlan = "unknown") {
   const shares = Object.entries(allocation?.shares || {});
   if (!shares.length) return null;
