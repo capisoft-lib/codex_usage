@@ -27,6 +27,7 @@ export const DASHBOARD_ASSETS = Object.freeze([
   "mini.css",
   "project-identity.js",
   "project-allocation.js",
+  "subscription-cost.js",
   "pricing-catalog.js",
   "pricing-ui.js",
   "quota-forecast.js",

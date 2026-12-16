@@ -7,7 +7,7 @@ import { DAY_MS } from '../../../../src/storage/daily-rollups.mjs';
 import { readRecapRollups } from '../../../lib/annual-recap-rollups.mjs';
 import { quotaMetadataForOwner, quotaMetadataQuery } from '../../../lib/usage';
 import { PRICING_CATALOG_VERSION } from '../../../public/dashboard/pricing-catalog.js';
-import { createPageData, parsePageQuery } from '../../../public/dashboard/page-data.js';
+import { createPageData, parsePageQuery, subscriptionCostsRequested } from '../../../public/dashboard/page-data.js';
 import { matchesQuotaEtag } from '../../../public/dashboard/quota-periods.js';
 
 export async function GET(request: Request) {
@@ -45,8 +45,9 @@ export async function GET(request: Request) {
       const status = recapSnapshot ? (recapSnapshot.rebuilt ? 'rebuilt' : 'ready') : 'fallback';
       recapTiming = `recap-rollups;dur=${Math.round(performance.now()-start)};desc="${status}"`;
     }
-    const useCurrentObservations = ['overview', 'projects'].includes(parsed?.view);
-    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || (parsed?.view === 'overview' && Date.parse(parsed.start) === 0), false, useCurrentObservations);
+    const useCurrentObservations = subscriptionCostsRequested(parsed);
+    const fullHistory = useCurrentObservations && (parsed.start == null || Date.parse(parsed.start) === 0);
+    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, useCurrentObservations, useCurrentObservations);
     let builder;
     try { builder = createPageData(metadata, raw, now); } catch { return json({error:'Filtres invalides.'},400); }
     if (builder.query.view === 'project-groups') {
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
       return Response.json(builder.finish(), { headers: { 'Cache-Control': 'private, no-store' } });
     }
     const q = builder.query;
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, metadata.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null, q.view === 'statistics' ? q.end : null])));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([owner, metadata.revision, raw, builder.weekly, builder.billingCycleStart, q.pricingCompact ? PRICING_CATALOG_VERSION : null, q.view === 'statistics' ? q.end : null])));
     const etag = `"${Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,'0')).join('')}"`;
     const headers: Record<string, string> = {ETag:etag, 'Cache-Control':'private, no-cache', Vary:'Cookie, OAI-Authenticated-User-Id'};
     if (recapTiming) headers['Server-Timing'] = recapTiming;
@@ -83,6 +84,10 @@ export async function GET(request: Request) {
       if (builder.weekly) await readSessionSlices(db(),owner,new Date(builder.weekly.scanFrom).toISOString(),new Date(builder.weekly.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
         builder.addWeekly({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
       },false,{aggregate:true,callTimes:true,prepareCache:false});
+      const activity = builder.subscriptionActivity;
+      if (activity) await readSessionSlices(db(),owner,new Date(activity.scanFrom).toISOString(),new Date(activity.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
+        builder.addSubscription({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
+      },false,{subscriptionBoundaries:activity.boundaries,prepareCache:false});
       if(q.view === 'conversations') {
         const filters=await readFilters(db(),owner);
         for(const cwd of filters.folders) builder.add({cwd,models:filters.models,calls:[],turns:[]});
@@ -90,7 +95,7 @@ export async function GET(request: Request) {
       // Ingestion and quota updates can advance the revision during a long
       // history read. The completed summaries remain useful, but must never
       // be cached as an exact representation of the starting revision.
-      if((await quotaMetadataForOwner(owner, false, false, useCurrentObservations)).revision !== metadata.revision) {
+      if((await quotaMetadataForOwner(owner, false, useCurrentObservations, useCurrentObservations)).revision !== metadata.revision) {
         return Response.json(builder.finish(), {headers: {'Cache-Control':'private, no-store', Vary:headers.Vary}});
       }
     }

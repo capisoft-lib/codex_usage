@@ -238,7 +238,8 @@
                 <th><button class="sort-button" data-sort="lastCall"><span data-i18n="table.lastCall">Dernier appel</span><i></i></button></th>
                 <th><button class="sort-button" data-sort="calls"><span data-i18n="table.calls">Appels</span><i></i></button></th>
                 <th><button class="sort-button" data-sort="tokens"><span data-i18n="table.tokens">Tokens</span><i></i></button></th>
-                <th><button class="sort-button" data-sort="cost"><span data-i18n="table.cost">Coût API</span><i></i></button></th>
+                <th data-conversation-price="api"><button class="sort-button" data-sort="cost"><span data-i18n="table.cost">Coût API</span><i></i></button></th>
+                <th scope="col" data-conversation-price="subscription" data-i18n="projects.subscriptionPrice">Coût abonnement</th>
               </tr></thead>
               <tbody id="conversationRows"></tbody>
             </table>
@@ -294,6 +295,13 @@
           <div class="panel" role="tabpanel" id="settingsCostsPanel" aria-labelledby="settingsCostsTab" tabindex="0" hidden>
             <div class="settings-section-body">
               <section class="settings-item">
+                <h2 id="priceVisibilityHeading" data-i18n="settings.priceVisibility">Coûts affichés dans les listes</h2>
+                <div class="quota-visibility-options" role="group" aria-labelledby="priceVisibilityHeading">
+                  <label><input id="showApiPrice" type="checkbox" data-price-setting="api" checked><span data-i18n="projects.apiCost">Coût API</span></label>
+                  <label><input id="showSubscriptionPrice" type="checkbox" data-price-setting="subscription" checked><span data-i18n="projects.subscriptionPrice">Coût abonnement</span></label>
+                </div>
+              </section>
+              <section class="settings-item">
                 <h2 data-i18n="pricing.title">Tarifs API</h2>
                 <p class="dialog-copy" data-i18n="settings.pricingHint">Cette estimation reproduit les tarifs API Standard ou Fast observés et ne représente pas votre abonnement Codex.</p>
                 <button id="settingsPricingButton" type="button" class="secondary-button" data-i18n="action.pricing">Configurer les tarifs</button>
@@ -303,12 +311,18 @@
                   <h2 id="settingsSubscriptionHeading" data-i18n="subscription.title">Abonnement mensuel</h2>
                   <span id="subscriptionPlan" class="quota-badge"></span>
                 </div>
-                <label for="subscriptionAmount" data-i18n="subscription.amount">Montant mensuel (USD)</label>
                 <div class="subscription-controls">
-                  <input id="subscriptionAmount" type="number" min="0" step="0.01" inputmode="decimal">
+                  <label>
+                    <span data-i18n="subscription.amount">Montant mensuel (USD)</span>
+                    <input id="subscriptionAmount" type="number" min="0" step="0.01" inputmode="decimal">
+                  </label>
+                  <label>
+                    <span data-i18n="subscription.billingDay">Jour de renouvellement</span>
+                    <input id="subscriptionBillingDay" type="number" min="1" max="31" step="1" inputmode="numeric" required aria-describedby="subscriptionBillingHint">
+                  </label>
                   <button type="submit" class="primary-button" data-i18n="pricing.save">Enregistrer</button>
                 </div>
-                <p id="subscriptionWeeklyBase" class="dialog-copy">Base hebdomadaire = montant mensuel × 12 ÷ 52.</p>
+                <p id="subscriptionBillingHint" class="dialog-copy" data-i18n="subscription.billingHint">Utilisez le jour de votre facture. Pour les mois plus courts, le cycle démarre le dernier jour du mois.</p>
                 <p id="subscriptionStatus" class="kpi-meta" role="status" aria-live="polite"></p>
               </form>
             </div>

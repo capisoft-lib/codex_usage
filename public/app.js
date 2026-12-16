@@ -6,7 +6,8 @@ import { fetchUsage } from './storage-fetch.js';
 import { weeklyQuotaPeriods, quotaRemainingPercent, shortQuotaDisplay, quotaCountdownText, normalizeTimeFormat, timeFormatOptions } from "./quota-display.js";
 import { quotaMetadata } from "./quota-data.js";
 import { createPageData } from "./page-data.js";
-import { SUBSCRIPTION_AMOUNTS_KEY, normalizeSubscriptionAmounts, subscriptionPlan, weeklySubscriptionAmount, projectSubscriptionCost } from "./project-allocation.js";
+import { SUBSCRIPTION_AMOUNTS_KEY, normalizeSubscriptionAmounts, subscriptionPlan } from "./project-allocation.js";
+import { SUBSCRIPTION_BILLING_KEY, normalizeBillingDay, subscriptionAmount } from "./subscription-cost.js";
 import { quotaPlanSegment } from "./quota-plans.js";
 import { sameQuotaReset } from "./quota-periods.js";
 import { mergeCreditBalanceHistory } from "./credit-balance.js";
@@ -14,7 +15,7 @@ import { codexCreditsOfCalls as rawCreditsOfCalls, fastMultiplierFor, usageProfi
 import { apiCostOfCalls, apiPriceFor, mergeApiPricing } from "./api-pricing.js";
 import { PRICING_CATALOG } from "./pricing-catalog.js";
 import { PRICING_I18N, createPricingReport, pricingCatalogLabel, pricingHistoryMarkup, pricingDiagnosticsMarkup, serviceTierBadge } from "./pricing-ui.js";
-import { ADDITIONAL_I18N, LOCALE_TAGS, THEME_I18N, TIME_FORMAT_I18N, SETTINGS_LAYOUT_I18N, GROUP_I18N, MIGRATION_I18N, QUOTA_CHANGE_I18N, CREDIT_BALANCE_I18N, PROJECT_QUOTA_I18N, resolveLanguage } from "./translations.js";
+import { ADDITIONAL_I18N, LOCALE_TAGS, THEME_I18N, TIME_FORMAT_I18N, SETTINGS_LAYOUT_I18N, GROUP_I18N, MIGRATION_I18N, QUOTA_CHANGE_I18N, CREDIT_BALANCE_I18N, PROJECT_QUOTA_I18N, SUBSCRIPTION_COST_I18N, resolveLanguage } from "./translations.js";
 import { chartDrilldownBuckets, chartDrilldownFilterRange, monthlyChartBuckets, nextChartGranularity, percentageOf, stackedChartSegments } from "./visualization.js";
 import { latestTimestamp as rawLatestTimestamp, normalizeCustomRange, resolveDateRange, resolveWeeklyRange, timestampInRange, toDateTimeLocalValue } from "./date-range.js";
 import { createForecastGoalsController, FORECAST_GOALS_I18N } from "./forecast-goals.js";
@@ -45,6 +46,7 @@ const DATA_MODE_KEY = "codex-usage-data-mode";
 const SETTINGS_TAB_KEY = "codex-usage-settings-tab";
 const DASHBOARD_QUOTA_VISIBILITY_KEY = "codex-usage-dashboard-quota-visibility-v1";
 const MINI_QUOTA_VISIBILITY_KEY = "codex-usage-mini-quota-visibility-v1";
+const PRICE_VISIBILITY_KEY = "codex-usage-price-visibility-v1";
 const TIME_FORMAT_KEY = "codex-usage-time-format";
 const HOSTED_RUNTIME_HINT = location.pathname?.startsWith("/dashboard/") || new URLSearchParams(location.search).get("hosted") === "1";
 let runtimeCapabilities = {
@@ -294,6 +296,8 @@ const PROJECT_SETTINGS_I18N = {
 };
 for (const language of Object.keys(I18N)) Object.assign(I18N[language], PROJECT_SETTINGS_I18N[language] || PROJECT_SETTINGS_I18N.en);
 
+for (const [language, messages] of Object.entries(SUBSCRIPTION_COST_I18N)) Object.assign(I18N[language], messages);
+
 const PROJECT_ROW_I18N = {
   fr: { "projects.sessionCount.one": "{n} session", "projects.sessionCount": "{n} sessions", "projects.apiCost": "Coût API" },
   en: { "projects.sessionCount.one": "{n} session", "projects.sessionCount": "{n} sessions", "projects.apiCost": "API Cost" },
@@ -464,6 +468,8 @@ const state = {
   timeFormat: loadTimeFormat(),
   pricing: loadPricing(),
   subscriptionAmounts: loadSubscriptionAmounts(),
+  billingDay: loadBillingDay(),
+  priceVisibility: loadVisibility(PRICE_VISIBILITY_KEY, ["api", "subscription"]),
   chartZoom: {},
   chartZoomBasePeriods: {},
   transientRange: null,
@@ -498,15 +504,15 @@ const formatDate = (value) => new Intl.DateTimeFormat(locale(), clockOptions({ d
 const PWA_INSTALL_TOAST_DISMISSED_KEY = "codex-usage-pwa-install-toast-dismissed-v1";
 const PWA_INSTALLED_KEY = "codex-usage-pwa-installed";
 
-function loadQuotaVisibility(key) {
-  try {
-    const stored = JSON.parse(localStorage.getItem(key));
-    return { fiveHour: stored?.fiveHour !== false, weekly: stored?.weekly !== false };
-  } catch { return { fiveHour: true, weekly: true }; }
+function loadVisibility(key, fields) {
+  let stored;
+  try { stored = JSON.parse(localStorage.getItem(key)); }
+  catch { /* Defaults also apply when browser storage is unavailable. */ }
+  return Object.fromEntries(fields.map(field => [field, stored?.[field] !== false]));
 }
 
-const dashboardQuotaVisibility = loadQuotaVisibility(DASHBOARD_QUOTA_VISIBILITY_KEY);
-const miniQuotaVisibility = loadQuotaVisibility(MINI_QUOTA_VISIBILITY_KEY);
+const dashboardQuotaVisibility = loadVisibility(DASHBOARD_QUOTA_VISIBILITY_KEY, ["fiveHour", "weekly"]);
+const miniQuotaVisibility = loadVisibility(MINI_QUOTA_VISIBILITY_KEY, ["fiveHour", "weekly"]);
 if (!miniQuotaVisibility.fiveHour && !miniQuotaVisibility.weekly) miniQuotaVisibility.fiveHour = true;
 
 function syncDashboardQuotaVisibilityUi() {
@@ -652,24 +658,30 @@ function loadSubscriptionAmounts() {
   catch { return normalizeSubscriptionAmounts(null); }
 }
 
+function loadBillingDay() {
+  try { return normalizeBillingDay(Number(localStorage.getItem(SUBSCRIPTION_BILLING_KEY))); }
+  catch { return 1; }
+}
+
 function renderSubscriptionSettings() {
   const plan = subscriptionPlan(quotaPeriods()[0]);
   $("#subscriptionPlan").textContent = quotaPlanLabel(plan === "unknown" ? null : plan);
   const input = $("#subscriptionAmount");
   if (document.activeElement !== input) input.value = state.subscriptionAmounts[plan] ?? "";
   input.dataset.plan = plan;
-  const weekly = weeklySubscriptionAmount(state.subscriptionAmounts[plan]);
-  $("#subscriptionWeeklyBase").textContent = weekly === null ? t("subscription.baseHint") : t("subscription.weeklyBase", {
-    amount:new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"}).format(weekly),
-  });
+  const day = $("#subscriptionBillingDay");
+  if (document.activeElement !== day) day.value = state.billingDay;
 }
 
-function currentProjectQuota() {
-  if (state.data?.pageOnly) return state.data.pageData?.projectQuota || null;
-  if (!state.data) return null;
-  const builder = createPageData(state.data, pageQuery("projects"));
-  for (const session of state.data.sessions) builder.addWeekly(session);
-  return builder.finish().pageData.projectQuota;
+function currentProjectAllocations() {
+  if (state.data?.pageOnly) return state.data.pageData || {};
+  if (!state.data) return {};
+  const builder = createPageData(state.data, pageQuery(state.view));
+  for (const session of state.data.sessions) {
+    builder.addWeekly(session);
+    builder.addSubscription(session);
+  }
+  return builder.finish().pageData;
 }
 
 function projectQuotaMarkup(quota, key) {
@@ -681,14 +693,9 @@ function projectQuotaMarkup(quota, key) {
     : t("projects.quotaAttributed", { n: new Intl.NumberFormat(locale(), {maximumFractionDigits:4}).format(reading.attributedPercent) });
   const formatPercent = n => new Intl.NumberFormat(locale(), {style:"percent", maximumFractionDigits:4}).format(n / 100);
   const range = t("projects.quotaReadings", { before:formatPercent(reading.beforePercent), after:formatPercent(reading.afterPercent), start:formatDate(new Date(reading.beforeAt)), end:formatDate(new Date(reading.afterAt)) });
-  const cost = projectSubscriptionCost(reading, state.subscriptionAmounts[quota.plan]);
-  const allocation = cost !== null
-    ? t(reading.belowResolution ? "projects.subscriptionThreshold" : "projects.subscriptionProrated", {
-      amount:new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"}).format(cost),
-    }) : "";
   const scope = attributed ? t("projects.quotaAttributionScope") : "";
   const details = escapeHtml([range, scope].filter(Boolean).join(" · "));
-  return `<span class="project-allocation" title="${details}"><span class="project-weekly">${escapeHtml(label)}</span>${allocation ? `<span class="project-subscription">${escapeHtml(allocation)}</span>` : ""}<span class="project-subscription">${details}</span></span>`;
+  return `<span class="project-allocation" title="${details}"><span class="project-weekly">${escapeHtml(label)}</span><span class="project-subscription">${details}</span></span>`;
 }
 
 function loadCustomRange() {
@@ -946,7 +953,7 @@ function render() {
     renderKpis(overview, overviewCalls, sumUsage(overviewCalls));
     renderCostChart(overviewCalls, "#costChart");
     const groups = projectGroups(overview);
-    renderProjectRows("#overviewProjects", groups.slice(0, OVERVIEW_PROJECT_LIMIT), { navigate: true, totalCost:state.data?.pageData?.totals?.cost?.cost ?? groups.reduce((sum, group) => sum + group.cost.cost, 0) });
+    renderProjectRows("#overviewProjects", groups.slice(0, OVERVIEW_PROJECT_LIMIT), { navigate:true, totalCost:state.data?.pageData?.totals?.cost?.cost ?? groups.reduce((sum, group) => sum + group.cost.cost, 0), subscription:currentProjectAllocations().subscription });
     renderRecentConversations(overview);
   } else if (state.view === "projects") renderProjectsPage(overviewSessions());
   else if (state.view === "quota") renderQuotaPage();
@@ -1465,7 +1472,15 @@ function selectProject(group) {
   state.selectedProject = isSelectedProject(group) ? null : { key: group.key, name: group.name, paths: group.paths };
 }
 
-function renderProjectRows(selector, groups, { navigate = false, totalCost = null } = {}) {
+function subscriptionDisplay(allocation) {
+  const amount = subscriptionAmount(allocation, state.subscriptionAmounts, subscriptionPlan(state.data?.weeklyQuota));
+  if (amount === null) return { text:"—", title:t("projects.subscriptionUnavailable") };
+  const format = new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"});
+  const text = amount > 0 && amount < 0.01 ? `< ${format.format(0.01)}` : `≈ ${format.format(amount)}`;
+  return { text, title:t(allocation.provisional ? "projects.subscriptionProvisional" : "projects.subscriptionEstimate") };
+}
+
+function renderProjectRows(selector, groups, { navigate = false, totalCost = null, subscription = null } = {}) {
   const target = $(selector);
   if (!target) return;
   const total = totalCost ?? state.data?.pageData?.totals?.cost?.cost ?? groups.reduce((sum, group) => sum + group.cost.cost, 0);
@@ -1475,6 +1490,7 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
     return;
   }
   const pluralRules = new Intl.PluralRules(locale());
+  const { api:showApi, subscription:showSubscription } = state.priceVisibility;
   target.innerHTML = groups.map((group, index) => {
     const active = isSelectedProject(group);
     const share = total ? group.cost.cost / total * 100 : 0;
@@ -1482,12 +1498,17 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
     const sessionCount = group.sessionCount ?? group.sessions.length;
     const pluralKey = `projects.sessionCount.${pluralRules.select(sessionCount)}`;
     const sessionLabel = t(I18N[state.language]?.[pluralKey] ? pluralKey : "projects.sessionCount", { n:formatInt(sessionCount) });
-    const apiShare = t("projects.apiShare", { n:new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(share) });
-    return `<button class="project-row${active ? " active" : ""}" type="button" data-project-index="${index}" aria-pressed="${active}" aria-label="${escapeHtml(t("projects.filter", { name: group.name }))}">
+    const meta = [sessionLabel, `${formatCompact(tokens)}\u00a0${t("units.tokens")}`];
+    if (showApi) meta.splice(1, 0, t("projects.apiShare", { n:new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(share) }));
+    const subscriptionId = `${target.id}-subscription-${index}`;
+    const price = showSubscription ? subscriptionDisplay(subscription?.projects?.[group.key]) : null;
+    const apiMarkup = showApi ? `<span class="project-value"><span class="project-value-label">${escapeHtml(t("projects.apiCost"))}</span> ${formatApiSummary(group.cost)}</span>` : "";
+    const subscriptionMarkup = price ? `<span class="project-value project-subscription" id="${subscriptionId}" title="${escapeHtml(price.title)}"><span class="project-value-label">${escapeHtml(t("projects.subscriptionPrice"))}</span> ${escapeHtml(price.text)}</span>` : "";
+    return `<button class="project-row${active ? " active" : ""}" type="button" data-project-index="${index}" aria-pressed="${active}" aria-label="${escapeHtml(t("projects.filter", { name: group.name }))}"${price ? ` aria-describedby="${subscriptionId}"` : ""}>
       <span class="project-name">${escapeHtml(group.name)}</span>
-      <span class="project-value"><span class="project-value-label">${escapeHtml(t("projects.apiCost"))}</span> ${formatApiSummary(group.cost)}</span>
-      <span class="project-meta">${escapeHtml(sessionLabel)} · ${escapeHtml(apiShare)} · ${formatCompact(tokens)}&nbsp;${escapeHtml(t("units.tokens"))}</span>
-      <progress class="project-bar" max="${max}" value="${group.cost.cost}" aria-label="${escapeHtml(group.name)}"></progress>
+      ${showApi || showSubscription ? `<span class="project-prices">${apiMarkup}${subscriptionMarkup}</span>` : ""}
+      <span class="project-meta">${escapeHtml(meta.join(" · "))}</span>
+      ${showApi ? `<progress class="project-bar" max="${max}" value="${group.cost.cost}" aria-label="${escapeHtml(group.name)}"></progress>` : ""}
     </button>`;
   }).join("");
   $$(`${selector} .project-row`).forEach((row) => row.addEventListener("click", () => {
@@ -1499,13 +1520,14 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
 
 function renderProjectsPage(periodSessions) {
   const query = normalizeSearch(state.projectQuery);
-  const groups = projectGroups(periodSessions).filter((group) => !query || normalizeSearch(group.name).includes(query));
-  renderProjectRows("#projectList", groups, {totalCost:projectGroups(periodSessions).reduce((sum, group) => sum + group.cost.cost, 0)});
-  const selected = groups.find((group) => isSelectedProject(group)) || (query ? null : projectGroups(periodSessions).find((group) => isSelectedProject(group)));
-  renderProjectDetail(selected);
+  const allGroups = projectGroups(periodSessions);
+  const groups = allGroups.filter((group) => !query || normalizeSearch(group.name).includes(query));
+  const { projectQuota, subscription } = currentProjectAllocations();
+  renderProjectRows("#projectList", groups, {totalCost:allGroups.reduce((sum, group) => sum + group.cost.cost, 0), subscription});
+  renderProjectDetail(groups.find((group) => isSelectedProject(group)), projectQuota);
 }
 
-function renderProjectDetail(group) {
+function renderProjectDetail(group, projectQuota) {
   const target = $("#projectDetail");
   if (!group) {
     target.innerHTML = `<div class="project-detail-empty">${t("projects.select")}</div>`;
@@ -1519,7 +1541,7 @@ function renderProjectDetail(group) {
   const modelMarkup = models.map((item) => `<div class="model-row"><div class="model-row-head"><strong>${escapeHtml(item.model)}</strong><span>${formatApiSummary(item.cost)} · ${formatCompact(item.tokens)}</span></div><progress class="project-bar" max="${maxCost}" value="${item.cost.cost}" aria-label="${escapeHtml(item.model)}"></progress></div>`).join("") || `<p class="kpi-meta">${t("projects.none")}</p>`;
   target.innerHTML = `
     <div><p class="eyebrow">${t("projects.label")}</p><h2>${escapeHtml(group.name)}</h2></div>
-    ${projectQuotaMarkup(currentProjectQuota(), group.key)}
+    ${projectQuotaMarkup(projectQuota, group.key)}
     <div class="project-detail-kpis">
       <div class="detail-kpi"><span>${t("kpi.cost")}</span><strong class="cost">${formatApiSummary(group.cost)}</strong></div>
       <div class="detail-kpi"><span>${t("projects.creditEquivalent")}</span><strong class="credits">${formatCreditSummary(credits)}</strong></div>
@@ -1767,9 +1789,22 @@ function renderTable(sessions) {
   state.page = Math.min(Math.max(1, state.page), totalPages);
   const startIndex = (state.page - 1) * state.pageSize;
   const visible = pagination ? filtered : filtered.slice(startIndex, startIndex + state.pageSize);
-  $("#conversationRows").innerHTML = visible.length ? visible.map((session) =>
-    `<tr data-session-id="${escapeHtml(session.id)}" tabindex="0"><td><div class="conversation-name">${escapeHtml(sessionTitle(session))}</div><div class="conversation-date">${formatInt(session.exchanges)} ${session.exchanges === 1 ? t("table.exchange") : t("table.exchanges").toLocaleLowerCase(locale())} · ${formatDuration(session.durationMs)}</div></td><td><span class="node-pill">${escapeHtml(session.tableNode)}</span></td><td><span class="project-pill" title="${escapeHtml(session.cwd || session.tableProject)}">${escapeHtml(session.tableProject)}</span></td><td>${usageProfilesMarkup(session.calls, { limit: 2, compact: true })}</td><td class="last-call"><time datetime="${escapeHtml(session.tableLastCall)}">${formatDate(new Date(session.tableLastCall))}</time></td><td>${formatInt(session.modelCalls)}</td><td title="${formatInt(session.usage.totalTokens)} ${t("units.tokens")}">${formatCompact(session.usage.totalTokens)}</td><td><div class="cost-stack"><strong>${formatApiSummary(session.tableCost)}${session.tableCost.estimatedCalls ? " ≈" : ""}</strong><span>${formatCreditSummary(session.tableCredits)} Codex</span></div></td></tr>`
-  ).join("") : `<tr><td colspan="8" class="empty">${t("conversation.none")}</td></tr>`;
+  const { api:showApi, subscription:showSubscription } = state.priceVisibility;
+  const columnCount = 7 + Number(showApi) + Number(showSubscription);
+  $("#conversationRows").innerHTML = visible.length ? visible.map((session) => {
+    const price = showSubscription ? subscriptionDisplay(session.subscription) : null;
+    return `<tr data-session-id="${escapeHtml(session.id)}" tabindex="0">
+      <td><div class="conversation-name">${escapeHtml(sessionTitle(session))}</div><div class="conversation-date">${formatInt(session.exchanges)} ${session.exchanges === 1 ? t("table.exchange") : t("table.exchanges").toLocaleLowerCase(locale())} · ${formatDuration(session.durationMs)}</div></td>
+      <td><span class="node-pill">${escapeHtml(session.tableNode)}</span></td>
+      <td><span class="project-pill" title="${escapeHtml(session.cwd || session.tableProject)}">${escapeHtml(session.tableProject)}</span></td>
+      <td>${usageProfilesMarkup(session.calls, { limit: 2, compact: true })}</td>
+      <td class="last-call"><time datetime="${escapeHtml(session.tableLastCall)}">${formatDate(new Date(session.tableLastCall))}</time></td>
+      <td>${formatInt(session.modelCalls)}</td>
+      <td title="${formatInt(session.usage.totalTokens)} ${t("units.tokens")}">${formatCompact(session.usage.totalTokens)}</td>
+      ${showApi ? `<td><div class="cost-stack"><strong>${formatApiSummary(session.tableCost)}${session.tableCost.estimatedCalls ? " ≈" : ""}</strong><span>${formatCreditSummary(session.tableCredits)} Codex</span></div></td>` : ""}
+      ${price ? `<td class="conversation-subscription" title="${escapeHtml(price.title)}">${escapeHtml(price.text)}</td>` : ""}
+    </tr>`;
+  }).join("") : `<tr><td colspan="${columnCount}" class="empty">${t("conversation.none")}</td></tr>`;
   const rangeStart = filtered.length ? startIndex + 1 : 0;
   const rangeEnd = Math.min(startIndex + visible.length, pagination?.total ?? filtered.length);
   $("#tableCount").textContent = t("table.range", { start: rangeStart, end: rangeEnd, total: pagination?.total ?? filtered.length });
@@ -2311,6 +2346,9 @@ function pageQuery(view = state.view, id = null) {
     if (!fixedEnd && last && last.end.getTime() <= requestNow.getTime() + 1) last.end = new Date(requestNow.getTime() + 60000);
   }
   return { view, id, pricingCompact:view === "pricing", projectGroups: view === "project-groups" ? [] : effectiveProjectGroups(), start:view === "project-groups" ? null : range.start?.toISOString() || null, end:view === "project-groups" ? null : fixedEnd ? range.end?.toISOString() : null,
+    ...(["overview", "projects"].includes(view) || (view === "conversations" && state.priceVisibility.subscription)
+      ? { billingDay:state.billingDay, billingTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
+    ...(view === "conversations" ? { conversationSubscription:state.priceVisibility.subscription } : {}),
     node:clearTableFilters ? "all" : state.node, model:clearTableFilters ? "all" : state.model, folders:clearTableFilters ? [] : [...state.folders].sort(), search:clearTableFilters ? "" : state.query, usageThreshold:clearTableFilters ? 0 : state.usageThreshold,
     page:state.page, pageSize:state.pageSize, sortKey:state.sortKey, sortDirection:state.sortDirection,
     project:state.selectedProject?.key, locale:locale(), unknownProject:t("projects.unknown"), untitled:t("conversation.untitled"), localNode:t("node.local"),
@@ -2589,12 +2627,27 @@ $("#subscriptionForm").addEventListener("submit", (event) => {
   const amount = input.value === "" ? null : input.valueAsNumber;
   if (amount !== null && (!Number.isFinite(amount) || amount < 0)) return;
   state.subscriptionAmounts = normalizeSubscriptionAmounts({...state.subscriptionAmounts, [input.dataset.plan]:amount});
+  state.billingDay = normalizeBillingDay($("#subscriptionBillingDay").valueAsNumber);
   let message = "subscription.saved";
-  try { localStorage.setItem(SUBSCRIPTION_AMOUNTS_KEY, JSON.stringify(state.subscriptionAmounts)); }
+  try {
+    localStorage.setItem(SUBSCRIPTION_AMOUNTS_KEY, JSON.stringify(state.subscriptionAmounts));
+    localStorage.setItem(SUBSCRIPTION_BILLING_KEY, String(state.billingDay));
+  }
   catch { message = "subscription.storage"; }
   $("#subscriptionStatus").textContent = t(message);
   render();
 });
+$$("[data-price-setting]").forEach(input => input.addEventListener("change", () => {
+  state.priceVisibility[input.dataset.priceSetting] = input.checked;
+  if (!state.priceVisibility.api && state.sortKey === "cost") {
+    state.sortKey = "lastCall";
+    state.sortDirection = "desc";
+    state.page = 1;
+  }
+  try { localStorage.setItem(PRICE_VISIBILITY_KEY, JSON.stringify(state.priceVisibility)); }
+  catch { /* The preference remains active in this tab. */ }
+  render();
+}));
 $("#projectSearch").addEventListener("input", (event) => { state.projectQuery = event.target.value; if (state.data) renderProjectsPage(overviewSessions()); });
 $("#settingsPricingButton").addEventListener("click", openPricing);
 $("#timeFormatSelect")?.addEventListener("change", (event) => {
@@ -2707,6 +2760,8 @@ function syncPageChrome() {
   document.body.dataset.page = page;
   $$(".page").forEach((section) => { section.hidden = section.dataset.page !== page; });
   $$('[data-period]').forEach((button) => button.classList.toggle("active", button.dataset.period === state.period));
+  for (const input of $$("[data-price-setting]")) input.checked = state.priceVisibility[input.dataset.priceSetting];
+  for (const header of $$("[data-conversation-price]")) header.hidden = !state.priceVisibility[header.dataset.conversationPrice];
   setActiveNav(page);
   const title = $("#pageTitle");
   if (title) title.textContent = t(PAGE_TITLE_KEYS[page]);

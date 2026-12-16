@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.2 — 2026-12-16
+
+- Show **Subscription Price** under API Cost in Overview and Projects. Configure the monthly amount and billing renewal day in Settings → Costs.
+- Show the allocated subscription share in Conversations. The same two visibility toggles control API and subscription prices in project lists and Conversations.
+- Allocate each billing cycle's fee using recorded token usage, including usage after banked and automatic resets. Date filters show the matching portion of each cycle.
+- Mark the current cycle as provisional and keep both cost estimates available when quota history is missing or malformed.
+- Update the Site build to Vite 8.3.7 for the development-server security fix.
+
 ## 1.8.1 — 2026-12-16
 
 - Label API costs, session counts, and token totals on the project lists in Overview and Projects.
