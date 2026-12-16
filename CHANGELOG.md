@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 — 2026-12-16
+
+- Label API costs, session counts, and token totals on the project lists in Overview and Projects.
+- Show the recorded weekly quota and estimated subscription share in the selected project's details.
+- Place the sort indicators before the Calls, Tokens, and API cost column labels in Conversations.
+
 ## 1.8.0 — 2026-12-16
 
 - Configure quota and Banked Reset alerts from Settings and open unread history from the dashboard bell.

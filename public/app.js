@@ -293,6 +293,20 @@ const PROJECT_SETTINGS_I18N = {
   de: {"projects.apiShare":"{n} % API-Anteil","subscription.title":"Monatliches Abonnement","subscription.amount":"Monatsbetrag (USD)","subscription.saved":"Betrag gespeichert","subscription.storage":"Betrag gilt für diesen Tab; Browserspeicher nicht verfügbar."},
 };
 for (const language of Object.keys(I18N)) Object.assign(I18N[language], PROJECT_SETTINGS_I18N[language] || PROJECT_SETTINGS_I18N.en);
+
+const PROJECT_ROW_I18N = {
+  fr: { "projects.sessionCount.one": "{n} session", "projects.sessionCount": "{n} sessions", "projects.apiCost": "Coût API" },
+  en: { "projects.sessionCount.one": "{n} session", "projects.sessionCount": "{n} sessions", "projects.apiCost": "API Cost" },
+  de: { "projects.sessionCount.one": "{n} Sitzung", "projects.sessionCount": "{n} Sitzungen", "projects.apiCost": "API-Kosten" },
+  es: { "projects.sessionCount.one": "{n} sesión", "projects.sessionCount": "{n} sesiones", "projects.apiCost": "Coste API" },
+  it: { "projects.sessionCount.one": "{n} sessione", "projects.sessionCount": "{n} sessioni", "projects.apiCost": "Costo API" },
+  pt: { "projects.sessionCount.one": "{n} sessão", "projects.sessionCount": "{n} sessões", "projects.apiCost": "Custo API" },
+  ja: { "projects.sessionCount": "{n} セッション", "projects.apiCost": "API費用" },
+  ru: { "projects.sessionCount.one": "{n} сеанс", "projects.sessionCount.few": "{n} сеанса", "projects.sessionCount": "{n} сеансов", "projects.apiCost": "Стоимость API" },
+  zh: { "projects.sessionCount": "{n} 个会话", "projects.apiCost": "API费用" },
+};
+for (const [language, messages] of Object.entries(PROJECT_ROW_I18N)) Object.assign(I18N[language], messages);
+
 function loadProjectGroups() {
   try { return normalizeProjectGroups(JSON.parse(localStorage.getItem("codex-usage-project-groups") || "[]")); }
   catch { return []; }
@@ -658,9 +672,9 @@ function currentProjectQuota() {
   return builder.finish().pageData.projectQuota;
 }
 
-function projectQuotaMarkup(quota, key, showReadings = false) {
+function projectQuotaMarkup(quota, key) {
   const reading = Date.parse(quota?.resetsAt) > Date.now() ? quota.projects?.[key] : null;
-  if (!reading) return showReadings ? `<span class="project-allocation project-subscription">${escapeHtml(t("projects.quotaUnavailable"))}</span>` : "";
+  if (!reading) return `<span class="project-allocation project-subscription">${escapeHtml(t("projects.quotaUnavailable"))}</span>`;
   const attributed = Number.isFinite(reading.attributedPercent);
   if (!attributed && !reading.belowResolution) return "";
   const label = reading.belowResolution ? t("projects.quotaBelowResolution")
@@ -673,8 +687,8 @@ function projectQuotaMarkup(quota, key, showReadings = false) {
       amount:new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"}).format(cost),
     }) : "";
   const scope = attributed ? t("projects.quotaAttributionScope") : "";
-  const details = showReadings ? `<span class="project-subscription">${escapeHtml([range, scope].filter(Boolean).join(" · "))}</span>` : "";
-  return `<span class="project-allocation" title="${escapeHtml([range, scope].filter(Boolean).join(" · "))}"><span class="project-weekly">${escapeHtml(label)}</span>${allocation ? `<span class="project-subscription">${escapeHtml(allocation)}</span>` : ""}${details}</span>`;
+  const details = escapeHtml([range, scope].filter(Boolean).join(" · "));
+  return `<span class="project-allocation" title="${details}"><span class="project-weekly">${escapeHtml(label)}</span>${allocation ? `<span class="project-subscription">${escapeHtml(allocation)}</span>` : ""}<span class="project-subscription">${details}</span></span>`;
 }
 
 function loadCustomRange() {
@@ -1455,17 +1469,26 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
   const target = $(selector);
   if (!target) return;
   const total = totalCost ?? state.data?.pageData?.totals?.cost?.cost ?? groups.reduce((sum, group) => sum + group.cost.cost, 0);
-  const quota = currentProjectQuota();
   const max = Math.max(0.0001, ...groups.map((group) => group.cost.cost));
   if (!groups.length) {
     target.innerHTML = `<div class="project-empty">${t("projects.none")}</div>`;
     return;
   }
+  const pluralRules = new Intl.PluralRules(locale());
   target.innerHTML = groups.map((group, index) => {
     const active = isSelectedProject(group);
     const share = total ? group.cost.cost / total * 100 : 0;
     const tokens = sumUsage(group.calls).totalTokens;
-    return `<button class="project-row${active ? " active" : ""}" type="button" data-project-index="${index}" aria-pressed="${active}" aria-label="${escapeHtml(t("projects.filter", { name: group.name }))}"><span class="project-name">${escapeHtml(group.name)}</span><span class="project-value">${formatApiSummary(group.cost)}</span><span class="project-meta">${formatInt(group.sessionCount ?? group.sessions.length)} · ${escapeHtml(t("projects.apiShare", {n:new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(share)}))} · ${formatCompact(tokens)}</span>${projectQuotaMarkup(quota, group.key)}<progress class="project-bar" max="${max}" value="${group.cost.cost}" aria-label="${escapeHtml(group.name)}"></progress></button>`;
+    const sessionCount = group.sessionCount ?? group.sessions.length;
+    const pluralKey = `projects.sessionCount.${pluralRules.select(sessionCount)}`;
+    const sessionLabel = t(I18N[state.language]?.[pluralKey] ? pluralKey : "projects.sessionCount", { n:formatInt(sessionCount) });
+    const apiShare = t("projects.apiShare", { n:new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(share) });
+    return `<button class="project-row${active ? " active" : ""}" type="button" data-project-index="${index}" aria-pressed="${active}" aria-label="${escapeHtml(t("projects.filter", { name: group.name }))}">
+      <span class="project-name">${escapeHtml(group.name)}</span>
+      <span class="project-value"><span class="project-value-label">${escapeHtml(t("projects.apiCost"))}</span> ${formatApiSummary(group.cost)}</span>
+      <span class="project-meta">${escapeHtml(sessionLabel)} · ${escapeHtml(apiShare)} · ${formatCompact(tokens)}&nbsp;${escapeHtml(t("units.tokens"))}</span>
+      <progress class="project-bar" max="${max}" value="${group.cost.cost}" aria-label="${escapeHtml(group.name)}"></progress>
+    </button>`;
   }).join("");
   $$(`${selector} .project-row`).forEach((row) => row.addEventListener("click", () => {
     selectProject(groups[Number(row.dataset.projectIndex)]);
@@ -1496,7 +1519,7 @@ function renderProjectDetail(group) {
   const modelMarkup = models.map((item) => `<div class="model-row"><div class="model-row-head"><strong>${escapeHtml(item.model)}</strong><span>${formatApiSummary(item.cost)} · ${formatCompact(item.tokens)}</span></div><progress class="project-bar" max="${maxCost}" value="${item.cost.cost}" aria-label="${escapeHtml(item.model)}"></progress></div>`).join("") || `<p class="kpi-meta">${t("projects.none")}</p>`;
   target.innerHTML = `
     <div><p class="eyebrow">${t("projects.label")}</p><h2>${escapeHtml(group.name)}</h2></div>
-    ${projectQuotaMarkup(currentProjectQuota(), group.key, true)}
+    ${projectQuotaMarkup(currentProjectQuota(), group.key)}
     <div class="project-detail-kpis">
       <div class="detail-kpi"><span>${t("kpi.cost")}</span><strong class="cost">${formatApiSummary(group.cost)}</strong></div>
       <div class="detail-kpi"><span>${t("projects.creditEquivalent")}</span><strong class="credits">${formatCreditSummary(credits)}</strong></div>

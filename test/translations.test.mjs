@@ -25,6 +25,7 @@ const dynamicKeys = [
   "theme.blue",
   "theme.violet",
   "theme.amber",
+  "projects.sessionCount",
 ];
 
 function messageKeysIn(source) {
@@ -70,10 +71,20 @@ test("fully translates every label used by the runtime", async () => {
   assert.ok(settingsBody, "Project settings catalogue not found");
   const settings = vm.runInNewContext(`(${settingsBody})`);
   for (const language of expectedLanguages) assert.ok(settings[language] && PROJECT_QUOTA_I18N[language], `${language} needs project translations`);
-  const english = { ...vm.runInNewContext(`({${englishBody}\n})`), ...PRICING_I18N.en, ...THEME_I18N.en, ...TIME_FORMAT_I18N.en, ...SETTINGS_LAYOUT_I18N.en, ...MIGRATION_I18N.en, ...QUOTA_CHANGE_I18N.en, ...GROUP_I18N.en, ...settings.en, ...FORECAST_GOALS_I18N.en, ...CREDIT_BALANCE_I18N.en, ...PROJECT_QUOTA_I18N.en, ...RECAP_I18N.en };
+  const projectRowsBody = app.match(/const PROJECT_ROW_I18N = (\{[\s\S]*?\r?\n\});/)?.[1];
+  assert.ok(projectRowsBody, "Project row catalogue not found");
+  const projectRows = vm.runInNewContext(`(${projectRowsBody})`);
+  for (const language of expectedLanguages) {
+    for (const [key, message] of Object.entries(projectRows[language])) {
+      if (key.startsWith("projects.sessionCount")) {
+        assert.deepEqual(placeholdersIn(message), ["{n}"], `${language}.${key} must preserve the session count`);
+      }
+    }
+  }
+  const english = { ...vm.runInNewContext(`({${englishBody}\n})`), ...PRICING_I18N.en, ...THEME_I18N.en, ...TIME_FORMAT_I18N.en, ...SETTINGS_LAYOUT_I18N.en, ...MIGRATION_I18N.en, ...QUOTA_CHANGE_I18N.en, ...GROUP_I18N.en, ...settings.en, ...projectRows.en, ...FORECAST_GOALS_I18N.en, ...CREDIT_BALANCE_I18N.en, ...PROJECT_QUOTA_I18N.en, ...RECAP_I18N.en };
 
   for (const [language, baseMessages] of Object.entries(ADDITIONAL_I18N)) {
-    const messages = { ...baseMessages, ...PRICING_I18N[language], ...THEME_I18N[language], ...TIME_FORMAT_I18N[language], ...SETTINGS_LAYOUT_I18N[language], ...MIGRATION_I18N[language], ...QUOTA_CHANGE_I18N[language], ...GROUP_I18N[language], ...settings[language], ...FORECAST_GOALS_I18N[language], ...CREDIT_BALANCE_I18N[language], ...PROJECT_QUOTA_I18N[language], ...RECAP_I18N[language] };
+    const messages = { ...baseMessages, ...PRICING_I18N[language], ...THEME_I18N[language], ...TIME_FORMAT_I18N[language], ...SETTINGS_LAYOUT_I18N[language], ...MIGRATION_I18N[language], ...QUOTA_CHANGE_I18N[language], ...GROUP_I18N[language], ...settings[language], ...projectRows[language], ...FORECAST_GOALS_I18N[language], ...CREDIT_BALANCE_I18N[language], ...PROJECT_QUOTA_I18N[language], ...RECAP_I18N[language] };
     const missing = requiredKeys.filter((key) => !Object.hasOwn(messages, key));
     assert.deepEqual(missing, [], `${language} is missing runtime translations`);
     for (const key of requiredKeys) {
