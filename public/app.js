@@ -2310,7 +2310,8 @@ async function loadData(force = false, silent = false) {
   const quotaView = state.view === "quota";
   const statisticsView = state.view === "statistics";
   const source = state.dataMode;
-  const query = quotaView ? null : JSON.stringify(pageQuery());
+  const page = quotaView ? null : pageQuery();
+  const query = page && JSON.stringify(page);
   const key = quotaView ? `${source}:quota:${state.selectedQuotaReset || "current"}` : `${source}:${query}`;
   const quotaPrefix = `${source}:quota:`;
   if (dataRequest && !dataController?.signal.aborted && (dataRequestKey === key || (quotaView && dataRequestKey?.startsWith(quotaPrefix) && sameQuotaReset(dataRequestKey.slice(quotaPrefix.length), state.selectedQuotaReset)))) return dataRequest;
@@ -2319,8 +2320,12 @@ async function loadData(force = false, silent = false) {
   dataController = controller;
   dataRequestKey = key;
   const missingPage = !quotaView && (!state.data || (state.data.pageOnly && state.data.requestKey !== key));
+  const cachedProjects = missingPage && !force && page?.projectSubscription === "omit" ? pageCache.get(key) : null;
   let pageError = null;
-  if (!state.data || missingPage) setPageLoading(true);
+  if (cachedProjects) {
+    applyUsageData({...cachedProjects.data, stale:true});
+    setPageLoading(false);
+  } else if (!state.data || missingPage) setPageLoading(true);
 
   if (!silent) $("#refreshButton").classList.add("loading");
   dataRequest = (async () => {
@@ -2338,7 +2343,7 @@ async function loadData(force = false, silent = false) {
         if (data.pageData?.view === "conversations") { state.page = data.pageData.page; data.requestKey = pageRequestKey(); }
         cachePage(key, result);
         applyUsageData(data);
-        void loadDeferredProjectCost(source, JSON.parse(query), force);
+        void loadDeferredProjectCost(source, page, force);
       }
       if (force && !controller.signal.aborted) toast(t(source === "centralized" ? "refresh.doneCentralized" : "refresh.done"));
     } catch (error) {
