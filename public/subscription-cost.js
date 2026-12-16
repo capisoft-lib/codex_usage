@@ -62,7 +62,7 @@ export function createSubscriptionCost(data, { start, end, billingDay, timeZone 
     scanFrom:cycles[0].start, scanTo:Math.min(now, cycles.at(-1).end - 1), boundaries,
   } : null;
 
-  function add(key, time, tokens, selected = true) {
+  function add(key, time, tokens, selected = true, countTotal = true) {
     if (!scan || !Number.isFinite(time) || time < scan.scanFrom || time > scan.scanTo || !Number.isFinite(tokens) || tokens < 0) return;
     let low = 0, high = cycles.length - 1;
     while (low < high) {
@@ -71,7 +71,7 @@ export function createSubscriptionCost(data, { start, end, billingDay, timeZone 
       else high = middle;
     }
     const cycle = cycles[low];
-    cycle.total += tokens;
+    if (countTotal) cycle.total += tokens;
     if (selected && time >= start && time <= end) {
       cycle.selections.set(key, (cycle.selections.get(key) || 0) + tokens);
     }

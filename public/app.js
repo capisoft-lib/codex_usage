@@ -2418,7 +2418,9 @@ function schedulePageLoad() {
   dataController = null; dataRequest = null; dataRequestKey = null;
   setPageLoading(true);
   $("#freshness").textContent = t("quota.loading");
-  pageLoadTimer = setTimeout(()=>void loadData(false,true),180);
+  // Keep the typing debounce, but start explicit pagination and sorting immediately.
+  pageLoadTimer = setTimeout(()=>void loadData(false,true),
+    state.view === "conversations" && document.activeElement !== $("#searchInput") ? 0 : 180);
 }
 let cachedPricing = null;
 

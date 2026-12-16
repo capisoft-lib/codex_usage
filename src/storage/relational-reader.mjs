@@ -84,6 +84,25 @@ async function readRecapSlices(database, owner, lower, upper, consume) {
   }
 }
 
+const thresholds = [
+  ...new Set(
+    PRICING_CATALOG.map((rate) => rate.longContextThreshold).filter(Boolean),
+  ),
+];
+const invalid = `c.input_tokens<0 OR c.cached_input_tokens<0 OR c.output_tokens<0 OR coalesce(c.cache_write_input_tokens,0)<0 OR c.cached_input_tokens+coalesce(c.cache_write_input_tokens,0)>c.input_tokens`;
+const dailyGroupBy = `date(c.timestamp_ms/1000,'unixepoch'),c.model,c.effort,c.service_tier,
+  ${thresholds.map((value) => `(c.input_tokens>${value}),`).join("")}
+  (c.cache_write_input_tokens IS NULL),(coalesce(c.cache_write_input_tokens,0)>0),
+  (c.input_tokens>c.cached_input_tokens),(c.input_tokens-c.cached_input_tokens-coalesce(c.cache_write_input_tokens,0)>0),(c.output_tokens>0),
+  CASE WHEN ${invalid} THEN c.ordinal ELSE -1 END`;
+const aggregateUsage = `json_patch(json_object('inputTokens',AVG(c.input_tokens),'cachedInputTokens',AVG(c.cached_input_tokens),
+  'outputTokens',AVG(c.output_tokens),'reasoningOutputTokens',AVG(c.reasoning_output_tokens),'totalTokens',AVG(c.total_tokens)),
+  CASE WHEN c.cache_write_input_tokens IS NULL THEN '{}' ELSE json_object('cacheWriteInputTokens',AVG(c.cache_write_input_tokens)) END)`;
+const groupedCall = `json_object('_count',COUNT(*),'timestamp',MAX(c.timestamp),'model',c.model,'effort',c.effort,'serviceTier',c.service_tier,'usage',json(${aggregateUsage}),
+  '_totals',json(${aggregateUsage.replaceAll("AVG(", "SUM(")}))`;
+const groupedTurn = `json_object('_count',COUNT(*),'startedAt',MAX(t.started_at),'model',t.model,'durationMs',SUM(t.duration_ms))`;
+export { groupedCall, groupedTurn, dailyGroupBy };
+
 export async function readSessionSlices(
   database,
   owner,
@@ -108,11 +127,6 @@ export async function readSessionSlices(
   // Totals plus per-call context bands retain prices, including historical day,
   // fast tiers, long-context bands and cache-write evidence. Invalid usage stays
   // one row per event. Group boundaries also preserve arbitrary graph buckets.
-  const thresholds = [
-    ...new Set(
-      PRICING_CATALOG.map((rate) => rate.longContextThreshold).filter(Boolean),
-    ),
-  ];
   const boundaries = [
     ...new Set(
       options.subscriptionBoundaries || (options.buckets || []).flatMap((b) => [
@@ -126,19 +140,7 @@ export async function readSessionSlices(
   const segment = boundaries.length
     ? `CASE ${boundaries.map((value, i) => `WHEN c.timestamp_ms<${value} THEN ${i * 2} WHEN c.timestamp_ms=${value} THEN ${i * 2 + 1}`).join(" ")} ELSE ${boundaries.length * 2} END`
     : "(0+0)";
-  const invalid = `c.input_tokens<0 OR c.cached_input_tokens<0 OR c.output_tokens<0 OR coalesce(c.cache_write_input_tokens,0)<0 OR c.cached_input_tokens+coalesce(c.cache_write_input_tokens,0)>c.input_tokens`;
-  const dailyGroupBy = `date(c.timestamp_ms/1000,'unixepoch'),c.model,c.effort,c.service_tier,
-    ${thresholds.map((value) => `(c.input_tokens>${value}),`).join("")}
-    (c.cache_write_input_tokens IS NULL),(coalesce(c.cache_write_input_tokens,0)>0),
-    (c.input_tokens>c.cached_input_tokens),(c.input_tokens-c.cached_input_tokens-coalesce(c.cache_write_input_tokens,0)>0),(c.output_tokens>0),
-    CASE WHEN ${invalid} THEN c.ordinal ELSE -1 END`;
   const groupBy = `${dailyGroupBy},${segment}`;
-  const aggregateUsage = `json_patch(json_object('inputTokens',AVG(c.input_tokens),'cachedInputTokens',AVG(c.cached_input_tokens),
-    'outputTokens',AVG(c.output_tokens),'reasoningOutputTokens',AVG(c.reasoning_output_tokens),'totalTokens',AVG(c.total_tokens)),
-    CASE WHEN c.cache_write_input_tokens IS NULL THEN '{}' ELSE json_object('cacheWriteInputTokens',AVG(c.cache_write_input_tokens)) END)`;
-  const groupedCall = `json_object('_count',COUNT(*),'timestamp',MAX(c.timestamp),'model',c.model,'effort',c.effort,'serviceTier',c.service_tier,'usage',json(${aggregateUsage}),
-    '_totals',json(${aggregateUsage.replaceAll("AVG(", "SUM(")}))`;
-  const groupedTurn = `json_object('_count',COUNT(*),'startedAt',MAX(t.started_at),'model',t.model,'durationMs',SUM(t.duration_ms))`;
   const now = new Date();
   const cutoff = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const useRollups = options.aggregate && !options.callTimes && !includeInvalid && options.rollups !== false && database.batch && lower < cutoff && upper-lower >= DAY_MS;

@@ -1,3 +1,5 @@
+import { conversationIndexStatement, selectConversationPage, needsConversationIndex, canPageConversations, conversationStatements, applyConversationPage } from '../../../../src/storage/conversation-page.mjs';
+import { migrateLegacySessions } from '../../../lib/session-reader';
 import { waitUntil } from 'cloudflare:workers';
 import { projectSubscriptionStatement, applyProjectSubscription, projectListStatement, applyProjectList, projectListQuery, readProjectList, readProjectSubscription, refreshProjectBacklog } from '../../../../src/storage/project-rollups.mjs';
 import { storageErrorResponse } from '../../../lib/storage-health.mjs';
@@ -74,7 +76,27 @@ export async function GET(request: Request) {
         if (!pending.results.length) projectSnapshot = {started,rows:rows.results,metadata:await query.finish(meta)};
       }
     }
-    const metadata = projectSnapshot?.metadata ?? recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, quotaHistory, quotaHistory);
+    let conversationSnapshot = null;
+    if (parsed?.view === 'conversations' && !fullHistory && !request.headers.has('if-none-match')) {
+      let preliminary;
+      try { preliminary = createPageData({}, parsed, now); } catch { return json({error:'Filtres invalides.'},400); }
+      if (canPageConversations(preliminary.query)) {
+        const started = performance.now();
+        const database = db();
+        const query = quotaMetadataQuery(database,owner,false,quotaHistory,quotaHistory);
+        const legacy = database.prepare(`SELECT 1 FROM mesh_sessions s JOIN mesh_nodes n ON n.id=s.node_id
+          WHERE s.relational_version=0 AND n.owner_id=? AND n.revoked_at IS NULL LIMIT 1`).bind(owner);
+        const indexed = needsConversationIndex(preliminary.query);
+        const statements = indexed ? [conversationIndexStatement(database,owner,preliminary.query)]
+          : conversationStatements(database,owner,preliminary);
+        const [pending,...results] = await database.batch([legacy,...query.statements,...statements]);
+        if (!pending.results.length) {
+          const metadata = await query.finish(results.splice(0,query.statements.length));
+          conversationSnapshot = {started,metadata,index:indexed ? results[0] : null,results:indexed ? null : results};
+        }
+      }
+    }
+    const metadata = conversationSnapshot?.metadata ?? projectSnapshot?.metadata ?? recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, quotaHistory, quotaHistory);
     let builder;
     try { builder = createPageData(metadata, raw, now); } catch { return json({error:'Filtres invalides.'},400); }
     if (builder.query.view === 'project-groups') {
@@ -96,7 +118,8 @@ export async function GET(request: Request) {
     if (recapTiming) headers['Server-Timing'] = recapTiming;
     const unchanged = matchesQuotaEtag(request.headers.get('if-none-match'),etag);
     const list = projectListQuery(q);
-    if (!list && q.projectSubscription !== 'only' && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+    const conversations = canPageConversations(q);
+    if (!list && !conversations && q.projectSubscription !== 'only' && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
     }
     if (unchanged) return new Response(null,{status:304,headers});
@@ -105,6 +128,27 @@ export async function GET(request: Request) {
       return Response.json(builder.finish(), {headers});
     }
     const nodes = new Map(metadata.nodes.filter(n=>!n.revokedAt).map(n=>[n.id,n]));
+    if (conversations) {
+      const started = conversationSnapshot?.started ?? performance.now();
+      if (!conversationSnapshot) await migrateLegacySessions(db(),owner);
+      const database = db();
+      const selection = await selectConversationPage(database,owner,builder,nodes,false,conversationSnapshot?.index);
+      let results = conversationSnapshot?.results;
+      if (!results) {
+        // Locale and price sorting may span several reads. Check the revision
+        // in the same round trip that hydrates just the selected conversations.
+        const query = quotaMetadataQuery(database,owner,false,quotaHistory,quotaHistory);
+        results = await database.batch([...query.statements,...conversationStatements(database,owner,builder,selection)]);
+        const current = await query.finish(results.splice(0,query.statements.length));
+        if (current.revision !== metadata.revision) {
+          delete headers.ETag;
+          headers['Cache-Control'] = 'private, no-store';
+        }
+      }
+      applyConversationPage(builder,results,nodes,false,selection);
+      headers['Server-Timing'] = `conversation-page;dur=${Math.round(performance.now()-started)};desc="${results[0].results.length} rows"`;
+      return Response.json(builder.finish(), {headers});
+    }
     if(q.view !== 'settings') {
       if (list && q.projectSubscription !== 'only') {
         const started = projectSnapshot?.started ?? performance.now();

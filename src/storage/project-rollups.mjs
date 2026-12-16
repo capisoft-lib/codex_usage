@@ -6,10 +6,10 @@ import { migrateLegacySessions } from './relational-reader.mjs';
 // still applies the current catalog and the viewer's overrides at read time.
 const thresholds = [...new Set(PRICING_CATALOG.map(r => r.longContextThreshold).filter(Boolean))].sort((a,b) => a-b);
 const signature = 'p1_' + thresholds.join('_');
-const valid = "json_extract(d.project_usage,'$.v')='" + signature + "'";
+export const valid = "json_extract(d.project_usage,'$.v')='" + signature + "'";
 const invalid = `c.input_tokens<0 OR c.cached_input_tokens<0 OR c.output_tokens<0 OR coalesce(c.cache_write_input_tokens,0)<0
   OR c.cached_input_tokens+coalesce(c.cache_write_input_tokens,0)>c.input_tokens`;
-const subscriptionTokens = 'CASE WHEN c.total_tokens>0 THEN c.total_tokens ELSE max(0,c.input_tokens)+max(0,c.output_tokens) END';
+export const subscriptionTokens = 'CASE WHEN c.total_tokens>0 THEN c.total_tokens ELSE max(0,c.input_tokens)+max(0,c.output_tokens) END';
 const bands = [
   'c.cache_write_input_tokens IS NULL', 'coalesce(c.cache_write_input_tokens,0)>0',
   'c.cached_input_tokens>0', 'c.input_tokens>c.cached_input_tokens',
@@ -20,11 +20,11 @@ const dayCalls = `usage_calls c INDEXED BY usage_calls_session_time
   WHERE c.node_id=d.node_id AND c.session_id=d.session_id
     AND c.timestamp_ms>=d.day_ms AND c.timestamp_ms<d.day_ms+${DAY_MS}`;
 
-function dailyUsage(extra = '') {
+export function dailyUsage(extra = '') {
   return `(SELECT json_object('v','${signature}','tokens',sum(tokens),'groups',json_group_array(
     json_object('m',model,'e',effort,'s',service_tier,'b',band,'t',stamp,'n',calls,
-      'i',i,'k',k,'o',o,'r',r,'a',a,'w',w,'x',context)))
-    FROM (SELECT c.model,c.effort,c.service_tier,max(c.timestamp) stamp,count(*) calls,
+      'i',i,'k',k,'o',o,'r',r,'a',a,'w',w,'x',context,'ord',first_ordinal)))
+    FROM (SELECT c.model,c.effort,c.service_tier,max(c.timestamp) stamp,count(*) calls,min(c.ordinal) first_ordinal,
       CASE WHEN ${invalid} THEN -1-c.ordinal ELSE ${bands} END band,
       sum(c.input_tokens) i,sum(c.cached_input_tokens) k,sum(c.output_tokens) o,
       sum(c.reasoning_output_tokens) r,sum(c.total_tokens) a,sum(c.cache_write_input_tokens) w,
@@ -62,14 +62,14 @@ export function projectListQuery(q) {
 
 // Group by original metadata. Viewer-specific aliases are resolved afterwards,
 // so changing a group never requires rewriting the daily cache.
-function scope(q, start, end) {
+function scope(q, start, end, totalsOnly = false) {
   const legacy = q.projectGroups.some(g => g.members.some(m => m.startsWith('session:')));
   const lo = Number.isFinite(start) ? start : -8640000000000000;
   const hi = Number.isFinite(end) ? end : 8640000000000000;
-  const identity = `json_array(s.cwd,json_extract(s.snapshot_json,'$.projectName'),
+  const identity = totalsOnly ? 'NULL' : `json_array(s.cwd,json_extract(s.snapshot_json,'$.projectName'),
     json_extract(s.snapshot_json,'$.projectGitHubUrl')${legacy ? ',s.node_id,s.session_id' : ''})`;
   const source = `mesh_nodes n CROSS JOIN usage_rollup_days d
-    JOIN mesh_sessions s ON s.node_id=d.node_id AND s.session_id=d.session_id
+    ${totalsOnly ? '' : 'JOIN mesh_sessions s ON s.node_id=d.node_id AND s.session_id=d.session_id'}
     WHERE n.owner_id=?1 AND n.revoked_at IS NULL AND d.node_id=n.id
       AND d.day_ms BETWEEN ${Math.floor(lo/DAY_MS)*DAY_MS} AND ${Math.floor(hi/DAY_MS)*DAY_MS}`;
   return {identity, source, full:`d.day_ms>=${lo} AND d.day_ms+${DAY_MS}-1<=${hi}`,
@@ -135,8 +135,8 @@ export async function readProjectSubscription(database, owner, builder) {
   applyProjectSubscription(builder,results);
 }
 
-export function projectSubscriptionStatement(database, owner, q, scan) {
-  const {identity,source,full,range} = scope(q,scan.scanFrom,scan.scanTo);
+export function projectSubscriptionStatement(database, owner, q, scan, totalsOnly = false) {
+  const {identity,source,full,range} = scope(q,scan.scanFrom,scan.scanTo,totalsOnly);
   const cuts = [...new Set(scan.boundaries.filter(t => t>scan.scanFrom && t<=scan.scanTo && t%DAY_MS))].sort((a,b)=>a-b);
   const blocked = [...new Set(cuts.map(t=>Math.floor(t/DAY_MS)*DAY_MS))];
   const whole = full + (blocked.length ? ` AND d.day_ms NOT IN (${blocked.join(',')})` : '');

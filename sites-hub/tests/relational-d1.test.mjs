@@ -4,6 +4,7 @@ import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readSessionSlices, readQuotaCalls, readQuotaCalibration, readQuotaSamples } from "../../src/storage/relational-reader.mjs";
 import { readRecapRollups } from "../lib/annual-recap-rollups.mjs";
+import { conversationStatements, applyConversationPage, selectConversationPage } from '../../src/storage/conversation-page.mjs';
 import { createPageData } from '../../public/page-data.js';
 import { refreshProjectDays, readProjectList, readProjectSubscription } from '../../src/storage/project-rollups.mjs';
 import { createAnnualRecap } from "../../public/annual-recap-data.js";
@@ -78,6 +79,18 @@ test("real workerd D1 supports relational migrations, atomic ingest and grouped 
     assert.equal((await refreshProjectDays(db,{node:'n'}).run()).meta.changes,1);
     assert.equal((await refreshProjectDays(db,{owner:'owner'}).run()).meta.changes,0);
     await projects(false);
+    for (const options of [{}, {sortKey:'calls',usageThreshold:500}, {sortKey:'title',search:'Conversation'}]) {
+      const builder = createPageData({}, {view:'conversations',start:'2026-01-01',billingTimeZone:'Europe/Paris',
+        conversationSubscription:true,model:call.model,...options},new Date('2026-12-01'));
+      const nodes = new Map([['n',{alias:'PC'}]]);
+      const selection = await selectConversationPage(db,'owner',builder,nodes);
+      const results = await db.batch(conversationStatements(db,'owner',builder,selection));
+      applyConversationPage(builder,results,nodes,false,selection);
+      const page = builder.finish();
+      assert.equal(page.sessions.length,1);
+      assert.equal(page.sessions[0].modelCalls,1000);
+      assert.equal(page.sessions[0].subscription.shares.unknown,1);
+    }
     const rows = [];
     await readSessionSlices(
       db,

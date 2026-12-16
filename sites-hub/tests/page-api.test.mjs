@@ -64,6 +64,7 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     globalThis[`${globalsKey}Metadata`] = usage.quotaMetadataForOwner;
     globalThis[`${globalsKey}MetadataQuery`] = usage.quotaMetadataQuery;
     const route = await load("../app/api/page/route.ts", prefix + `
+      import { conversationIndexStatement, selectConversationPage, needsConversationIndex, canPageConversations, conversationStatements, applyConversationPage } from ${JSON.stringify(new URL("../../src/storage/conversation-page.mjs", import.meta.url).href)};
       import { projectSubscriptionStatement, applyProjectSubscription, projectListStatement, applyProjectList, projectListQuery, readProjectList, readProjectSubscription } from ${JSON.stringify(new URL("../../src/storage/project-rollups.mjs", import.meta.url).href)};
       const waitUntil = () => {}, refreshProjectBacklog = () => {};
       import { DAY_MS } from ${JSON.stringify(new URL("../../src/storage/daily-rollups.mjs", import.meta.url).href)};
@@ -128,7 +129,16 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.equal(batchCalls - beforeCompact, 1, 'One D1 round trip for the initial project list');
     assert.deepEqual(compact.pageData.projects, annual.pageData.projects);
     assert.equal(sessionQueries, before, 'The list never materializes session snapshots');
-    const list=await (await route.GET(request({...query,view:"conversations",page:2,pageSize:20}))).json();
+    const beforeList = batchCalls;
+    const listResponse = await route.GET(request({...query,view:"conversations",page:2,pageSize:20,conversationSubscription:true}));
+    assert.match(listResponse.headers.get('server-timing'), /conversation-page.*20 rows/);
+    assert.equal(batchCalls-beforeList,1);
+    const list = await listResponse.json();
+    assert.ok(list.sessions.every(row => row.subscription && row.id.startsWith('a:')));
+    const searched = await (await route.GET(request({...query,view:'conversations',search:'alpha',sortKey:'title',page:2,pageSize:20,conversationSubscription:true}))).json();
+    assert.equal(searched.pageData.total,300);
+    assert.equal(searched.sessions.length,20);
+    assert.deepEqual(searched.sessions[0].subscription,list.sessions[0].subscription);
     assert.equal(list.sessions.length,20);assert.equal(list.pageData.total,501);assert.equal(list.pageData.page,2);assert.ok(list.pageData.filters.models.includes("old-model"));
     const detail=await (await route.GET(request({...query,view:"detail",id:"a:0001"}))).json();assert.equal(detail.sessions.length,1);assert.equal(detail.sessions[0].calls.length,1);
     const pricingQuery={...query,view:'pricing',pricingCompact:true,model:value.model,search:'Alpha'};

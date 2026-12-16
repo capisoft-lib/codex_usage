@@ -16,6 +16,7 @@ import { MeshHubStore } from "./src/mesh-hub-store.mjs";
 import { serializePublicUsage, toPublicUsage } from "./src/public-usage.mjs";
 import { createUsageCollector } from "./src/usage-collector.mjs";
 import { cliText } from "./src/cli-locale.mjs";
+import { selectConversationPage, canPageConversations, conversationStatements, applyConversationPage } from './src/storage/conversation-page.mjs';
 import { projectListQuery, readProjectList, readProjectSubscription } from './src/storage/project-rollups.mjs';
 import { readSessionSlices, readQuotaCalls, readQuotaCalibration, readQuotaSamples, readFilters } from './src/storage/relational-reader.mjs';
 import { LOCAL_OWNER } from './src/storage/local-repository.mjs';
@@ -220,12 +221,18 @@ async function routeApi(request, response, url) {
     response.setHeader("Cache-Control", "private, no-cache");
     const unchanged = matchesQuotaEtag(request.headers["if-none-match"], etag);
     const list = projectListQuery(q);
-    if (database && !list && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+    const conversations = canPageConversations(q) && (meshHub || !q.node || q.node === 'all');
+    if (database && !list && !conversations && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
       await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
     }
     if (unchanged) { send(response, 304, ""); return true; }
     if (builder.query.view !== "settings") {
-      if (database) {
+      if (database && conversations) {
+        const nodes = new Map((data.nodes || []).map(node => [node.id,node]));
+        const selection = await selectConversationPage(database,LOCAL_OWNER,builder,nodes,!meshHub);
+        const results = await Promise.all(conversationStatements(database,LOCAL_OWNER,builder,selection).map(statement => statement.all()));
+        applyConversationPage(builder,results,nodes,!meshHub,selection);
+      } else if (database) {
         const nodes = new Map((data.nodes || []).map(node => [node.id,node]));
         if (list) await readProjectList(database,LOCAL_OWNER,builder);
         else await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,meshHub?q.id:null,row => {

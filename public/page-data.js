@@ -150,6 +150,15 @@ export function createPageData(metadata, query, now = new Date()) {
   const projectCallBounds = new Map();
   const quotaActivity = new Map();
   let matched = 0;
+  let conversationTotal = null;
+  function conversationPage() {
+    const value = r => ({ title: r.tableTitle, node: r.nodeAlias || q.localNode, project: r.tableProject, model: r.models.join(', ') || 'unknown', lastCall: Date.parse(r.summary.lastCall) || 0, exchanges: r.exchanges, calls: r.modelCalls, tokens: r.usage.totalTokens, duration: r.durationMs, cost: r.summary.cost.cost })[q.sortKey || 'lastCall'];
+    const collator = new Intl.Collator(q.locale, {sensitivity:'base'});
+    rows.sort((a,b) => { const x=value(a), y=value(b); const c=typeof x === 'string' ? collator.compare(x,String(y)) : x-y; return (c || a.id.localeCompare(b.id)) * (q.sortDirection === 'asc' ? 1 : -1); });
+    const total = conversationTotal ?? rows.length, page = Math.min(q.page, Math.max(1, Math.ceil(total / q.pageSize)));
+    const visible = conversationTotal === null ? rows.slice((page-1)*q.pageSize, page*q.pageSize) : rows;
+    return {visible,total,page};
+  }
   function mergeProject(identity, cwd, summary, count) {
     matched += count;
     mergeSummary(totals, summary);
@@ -169,6 +178,20 @@ export function createPageData(metadata, query, now = new Date()) {
     weekly,
     subscriptionActivity:subscription?.scan,
     billingCycleStart:subscription?.billingCycleStart,
+    takeConversationPage() {
+      const {visible,total} = conversationPage();
+      const ids = visible.map(row => [row.nodeId,row.sourceSessionId || row.id]);
+      rows.length = 0;
+      return {ids,total};
+    },
+    setConversationPage(total, filterFolders, filterModels, cycleTotals) {
+      conversationTotal = total;
+      for (const cwd of filterFolders) folders.add(cwd);
+      for (const model of filterModels) models.add(model);
+      // The denominator covers every machine, model and session in each
+      // complete cycle, including calls outside the visible page and filters.
+      for (const [time, tokens] of cycleTotals) subscription.add(null,time,tokens,false);
+    },
     addProjectTotals(session, count) {
       for (const model of session.models) models.add(model);
       folders.add(session.cwd || '');
@@ -208,15 +231,18 @@ export function createPageData(metadata, query, now = new Date()) {
       }
       if (bounds[0] <= bounds[1]) projectCallBounds.set(key, bounds);
     },
-    add(session) {
+    add(session, options = {}) {
+      const indexOnly = options.indexOnly === true;
       if (q.view === 'settings' || q.projectSubscription === 'only') return;
       if (q.view === 'project-groups') {
         const identity = projectIdentity(session, q.unknownProject || 'No project');
         projectCatalog.set(identity.key, identity);
         return;
       }
-      for (const model of session.models || []) models.add(model);
-      folders.add(session.cwd || '');
+      if (!indexOnly) {
+        for (const model of session.models || []) models.add(model);
+        folders.add(session.cwd || '');
+      }
       if (q.id && session.id !== q.id) return;
       const scoped = ['conversations', 'detail', 'pricing'].includes(q.view);
       if (scoped && q.node && q.node !== 'all' && session.nodeId !== q.node) return;
@@ -230,7 +256,22 @@ export function createPageData(metadata, query, now = new Date()) {
       const identity = projectIdentity(session, q.unknownProject || 'No project', q.projectGroups);
       if (scoped && q.projectFilter && identity.key !== q.projectFilter) return;
       const turns = (session.turns || []).filter(t => inRange(t.startedAt) && (!scoped || !q.model || q.model === 'all' || t.model === q.model));
-      const summary = summarizeCalls(calls, overviewPricing ? pricingReport : null);
+      const summary = indexOnly && q.view === 'conversations' ? {
+        usage:{totalTokens:calls.reduce((n,c)=>n+c._totals.totalTokens,0)},
+        count:calls.reduce((n,c)=>n+c._count,0),
+        lastCall:calls.map(c=>c.timestamp).sort().at(-1),
+        profiles:q.search ? usageProfilesOfCalls(calls, true) : [],
+        cost:q.sortKey === 'cost' ? apiCostOfCalls(calls.map(c=>({...c,usage:c._totals,_contextInputTokens:c.usage.inputTokens})),q.pricing) : {},
+      } : summarizeCalls(calls, overviewPricing ? pricingReport : null);
+      if (indexOnly && !q.search) {
+        if (summary.usage.totalTokens >= (Number(q.usageThreshold) || 0)) {
+          rows.push({id:session.id, nodeId:session.nodeId, sourceSessionId:session.sourceSessionId, nodeAlias:session.nodeAlias,
+            tableTitle:q.sortKey === 'title' ? conversationTitle(session) : null, tableProject:identity.name,
+            models:q.sortKey === 'model' ? [...new Set(calls.map(c=>c.model))] : [],
+            summary:{lastCall:summary.lastCall,cost:{cost:summary.cost.cost}}, usage:summary.usage, modelCalls:summary.count});
+        }
+        return;
+      }
       const row = { id: session.id, sourceSessionId: session.sourceSessionId, title: conversationTitle(session), nodeId: session.nodeId, nodeAlias: session.nodeAlias, cwd: session.cwd, projectName: session.projectName, projectGitHubUrl: session.projectGitHubUrl, startedAt: session.startedAt, models: [...new Set(calls.map(c => c.model))], summary, usage: summary.usage, modelCalls: summary.count, exchanges: turns.reduce((n,t)=>n+(t._count ?? 1),0), durationMs: turns.reduce((n, t) => n + (t.durationMs || 0), 0), calls: [], turns: [] };
       if (['conversations', 'pricing'].includes(q.view)) {
         const profiles = summary.profiles.map(p => `${p.model} ${(q.effortLabels || {})[p.effort] || p.effort || ''} ${p.tier}`).join(' ');
@@ -238,6 +279,12 @@ export function createPageData(metadata, query, now = new Date()) {
         const haystack = normalized(`${title} ${row.nodeAlias || q.localNode || ''} ${identity.name} ${row.models.join(', ')} ${profiles} ${row.cwd || ''}`, q.locale);
         if (summary.usage.totalTokens < (Number(q.usageThreshold) || 0) || (q.search && !haystack.includes(normalized(q.search, q.locale)))) return;
         if (q.view === 'conversations') {
+          if (conversationTotal !== null && subscription) {
+            for (const [time, tokens] of session._subscriptionTokens || []) {
+              subscription.add(row.id,time,tokens,true,false);
+            }
+          }
+          if (indexOnly) row.summary = {lastCall:summary.lastCall, cost:{cost:summary.cost.cost}};
           rows.push({ ...row, tableTitle: title, tableProject: identity.name });
           return;
         }
@@ -268,11 +315,9 @@ export function createPageData(metadata, query, now = new Date()) {
       if (q.pricingCompact) return { ...data, sessions: [], pageData: { view:q.view, filters, ...pricingFields() } };
       if (['detail', 'pricing'].includes(q.view)) return { ...data, sessions: rawSessions, pageData: { view: q.view, filters } };
       if (q.view === 'conversations') {
-        const value = r => ({ title: r.tableTitle, node: r.nodeAlias || q.localNode, project: r.tableProject, model: r.models.join(', ') || 'unknown', lastCall: Date.parse(r.summary.lastCall) || 0, exchanges: r.exchanges, calls: r.modelCalls, tokens: r.usage.totalTokens, duration: r.durationMs, cost: r.summary.cost.cost })[q.sortKey || 'lastCall'];
-        rows.sort((a,b) => { const x=value(a), y=value(b); const c=typeof x === 'string' ? x.localeCompare(String(y), q.locale, {sensitivity:'base'}) : x-y; return (c || a.id.localeCompare(b.id)) * (q.sortDirection === 'asc' ? 1 : -1); });
-        const total = rows.length, page = Math.min(q.page, Math.max(1, Math.ceil(total / q.pageSize)));
+        const {visible,total,page} = conversationPage();
         const allocation = subscription?.finish();
-        const sessions = rows.slice((page-1)*q.pageSize, page*q.pageSize)
+        const sessions = visible
           .map(row => allocation ? { ...row, subscription:allocation.get(row.id) || null } : row);
         return { ...data, sessions, pageData: { view: q.view, total, page, pageSize: q.pageSize, filters } };
       }
