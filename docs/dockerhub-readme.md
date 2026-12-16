@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard.
 
-[**Stable release 1.7.12**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.7.12) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.8.0**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.0) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ## Donate
 
@@ -22,7 +22,12 @@ If you like this project and want to support its ongoing development, you can [b
 - project, model, period, usage, and conversation filters;
 - nine interface languages.
 
-## New in 1.7.12
+## New in 1.8.0
+
+- Configure alerts for the 5-hour quota, weekly quota and Banked Resets, with quiet hours and notification history.
+- Find notifications, quota display and the mini quota window in the **Quotas** tab in Settings. Choose which summaries appear on the dashboard independently of the mini window.
+
+## Included from 1.7.12
 
 Open **Statistics** for a private annual recap covering activity, projects, models, and your busiest month. Expand a card for more detail or share it as a PNG through your device's share menu.
 
@@ -81,21 +86,21 @@ Restore historical usage from Codex's compressed `.jsonl.zst` archives without e
 
 The public image supports Linux AMD64 and ARM64 and runs as a non-root user:
 
-Dashboard tags: `1.7.12`, `latest`. Headless collector tags: `1.7.12-agent`, `agent`. The previous `1.7.11` and `1.7.11-agent` tags are available for rollback.
+Use `1.8.0` or `latest` for the dashboard and `1.8.0-agent` or `agent` for the headless collector. The `1.7.12` and `1.7.12-agent` tags are available for rollback.
 
 ```text
-capitaine/codex-usage-dashboard:1.7.12
+capitaine/codex-usage-dashboard:1.8.0
 ```
 
 ```bash
-docker pull capitaine/codex-usage-dashboard:1.7.12
+docker pull capitaine/codex-usage-dashboard:1.8.0
 docker compose up -d
 ```
 
 Inspect the published multi-platform manifest and digest:
 
 ```text
-docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.7.12
+docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.8.0
 ```
 
 The published manifests include SBOM and provenance attestations. See the [full README](https://github.com/capisoft-lib/codex_usage#readme) for scoped read-only mounts, PowerShell/macOS/Linux commands, Compose configuration, and hardened deployment examples.
