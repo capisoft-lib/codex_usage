@@ -364,9 +364,28 @@ body[data-page="settings"] .periods { display: none; }
 .recent-item-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .recent-title { overflow: hidden; font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .recent-meta { color: var(--subtle); font-size: 11px; }
-.settings-layout { display: grid; gap: var(--gutter); max-width: 760px; }
+.settings-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr));
+  align-items: start;
+  gap: clamp(14px, 2vw, 24px);
+  max-width: 1080px;
+}
+.settings-layout .panel-heading { min-height: 0; padding: 14px 18px; }
+.settings-section-body { display: grid; gap: 14px; padding: 14px 18px 18px; }
+.settings-item { display: grid; gap: 9px; min-width: 0; }
+.settings-item + .settings-item { border-top: 1px solid var(--line); padding-top: 14px; }
+.settings-item-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.settings-item h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.settings-item p { margin: 0; }
+.settings-item .kpi-meta { overflow: visible; white-space: normal; }
+.settings-item > :is(.primary-button, .secondary-button) { justify-self: start; }
+.settings-item > .data-mode-switch { grid-area: auto; justify-self: start; }
+.settings-layout .settings-link { display: inline-block; max-width: 100%; }
+.settings-layout :is(.primary-button, .secondary-button) { min-height: 38px; }
+.settings-layout :is(.primary-button, .secondary-button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#subscriptionStatus:empty { position: absolute; }
 .settings-body { display: grid; gap: 14px; padding: 18px 20px 22px; }
-.settings-body .data-mode-switch { justify-self: start; }
 .settings-select { display: grid; gap: 8px; width: min(100%, 280px); color: var(--muted); font-size: 14px; }
 .settings-select select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
 .mini-quota-options { display: grid; gap: 10px; }
@@ -389,7 +408,6 @@ body[data-page="settings"] .periods { display: none; }
 .settings-link { width: fit-content; text-decoration: none; }
 .pwa-install-button { justify-self: start; }
 .pwa-install-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
-.settings-machines-heading { flex-wrap: wrap; gap: 10px 16px; }
 .node-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .node-list .node-pill { max-width: 100%; overflow-wrap: anywhere; }
 .eyebrow {

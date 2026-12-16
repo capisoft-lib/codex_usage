@@ -319,6 +319,23 @@ export const TIME_FORMAT_I18N = Object.fromEntries(Object.entries(TIME_FORMAT_LA
   Object.fromEntries(["title", "copy", "label", "system", "twelve", "twentyFour"].map((key, index) => [`timeFormat.${key}`, labels[index]])),
 ]));
 
+const SETTINGS_LAYOUT_LABELS = {
+  fr: ["Quotas", "Coûts", "Machines et projets", "Interface", "Ouvrez le menu du navigateur pour installer Codex Usage ou l’ajouter à l’écran d’accueil."],
+  en: ["Quotas", "Costs", "Machines and projects", "Interface", "Open your browser menu to install Codex Usage or add it to your home screen."],
+  de: ["Kontingente", "Kosten", "Geräte und Projekte", "Oberfläche", "Öffnen Sie das Browsermenü, um Codex Usage zu installieren oder zum Startbildschirm hinzuzufügen."],
+  es: ["Cuotas", "Costes", "Equipos y proyectos", "Interfaz", "Abre el menú del navegador para instalar Codex Usage o añadirlo a la pantalla de inicio."],
+  it: ["Quote", "Costi", "Computer e progetti", "Interfaccia", "Apri il menu del browser per installare Codex Usage o aggiungerlo alla schermata Home."],
+  pt: ["Cotas", "Custos", "Computadores e projetos", "Interface", "Abra o menu do navegador para instalar o Codex Usage ou adicioná-lo ao ecrã principal."],
+  ja: ["クォータ", "コスト", "マシンとプロジェクト", "インターフェース", "ブラウザーのメニューから Codex Usage をインストールするか、ホーム画面に追加できます。"],
+  ru: ["Квоты", "Расходы", "Компьютеры и проекты", "Интерфейс", "Откройте меню браузера, чтобы установить Codex Usage или добавить его на главный экран."],
+  zh: ["额度", "费用", "设备与项目", "界面", "打开浏览器菜单，即可安装 Codex Usage 或将其添加到主屏幕。"],
+};
+const settingsLayoutKeys = ["settings.quotas", "settings.costs", "settings.machinesProjects", "settings.interface", "pwa.instructions"];
+export const SETTINGS_LAYOUT_I18N = Object.fromEntries(Object.entries(SETTINGS_LAYOUT_LABELS).map(([language, labels]) => [
+  language,
+  Object.fromEntries(settingsLayoutKeys.map((key, index) => [key, labels[index]])),
+]));
+
 const MIGRATION_MESSAGES = {
   fr: ['Mise à niveau des données en cours', 'Votre historique est préparé pour accélérer les prochaines consultations. Cette opération peut prendre quelques minutes au premier accès. Le tableau de bord s’affichera automatiquement.'],
   en: ['Upgrading your data', 'Your history is being prepared to make future visits faster. This may take a few minutes on the first visit. The dashboard will appear automatically.'],
