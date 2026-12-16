@@ -260,25 +260,28 @@
       </section>
       <section class="page" data-page="settings" hidden>
         <div class="settings-layout">
-          <article class="panel" aria-labelledby="settingsQuotaHeading">
-            <div class="panel-heading">
-              <h2 id="settingsQuotaHeading" data-i18n="settings.quotas">Quotas</h2>
-            </div>
+          <div class="settings-tabs" role="tablist" aria-label="Réglages" data-i18n-aria="nav.settings">
+            <button type="button" role="tab" id="settingsQuotaTab" aria-controls="settingsQuotaPanel" aria-selected="true" tabindex="0" data-i18n="settings.quotas">Quotas</button>
+            <button type="button" role="tab" id="settingsCostsTab" aria-controls="settingsCostsPanel" aria-selected="false" tabindex="-1" data-i18n="settings.costs">Coûts</button>
+            <button type="button" role="tab" id="settingsDataTab" aria-controls="settingsDataPanel" aria-selected="false" tabindex="-1" data-i18n="settings.machinesProjects">Machines et projets</button>
+            <button type="button" role="tab" id="settingsInterfaceTab" aria-controls="settingsInterfacePanel" aria-selected="false" tabindex="-1" data-i18n="settings.interface">Interface</button>
+          </div>
+          <div class="panel" role="tabpanel" id="settingsQuotaPanel" aria-labelledby="settingsQuotaTab" tabindex="0">
             <div class="settings-section-body">
               <section class="settings-item">
-                <h3 id="notificationLabel">Notifications</h3>
+                <h2 id="notificationLabel">Notifications</h2>
                 <p class="dialog-copy" id="notificationSummary"></p>
                 <button id="notificationSettings" type="button" class="primary-button" aria-haspopup="dialog">Configurer les notifications</button>
               </section>
               <section class="settings-item">
-                <h3 id="dashboardQuotaHeading" data-i18n="settings.dashboardQuotaTitle">Affichage sur le site</h3>
+                <h2 id="dashboardQuotaHeading" data-i18n="settings.dashboardQuotaTitle">Affichage sur le site</h2>
                 <div class="quota-visibility-options" role="group" aria-labelledby="dashboardQuotaHeading">
                   <label><input id="dashboardQuotaFiveHour" type="checkbox" data-dashboard-quota-setting="fiveHour" checked><span data-i18n="settings.showFiveHour">Afficher le quota sur 5 heures</span></label>
                   <label><input id="dashboardQuotaWeekly" type="checkbox" data-dashboard-quota-setting="weekly" checked><span data-i18n="settings.showWeekly">Afficher le quota hebdomadaire</span></label>
                 </div>
               </section>
               <section class="settings-item">
-                <h3 data-i18n="settings.miniQuotaTitle">Fenêtre de quotas miniature</h3>
+                <h2 data-i18n="settings.miniQuotaTitle">Fenêtre de quotas miniature</h2>
                 <div class="quota-visibility-options" role="group" aria-label="Limites visibles" data-i18n-aria="settings.miniQuotaOptions">
                   <label><input id="miniQuotaFiveHour" type="checkbox" checked><span data-i18n="settings.showFiveHour">Afficher le quota sur 5 heures</span></label>
                   <label><input id="miniQuotaWeekly" type="checkbox" checked><span data-i18n="settings.showWeekly">Afficher le quota hebdomadaire</span></label>
@@ -287,20 +290,17 @@
                 <button id="miniQuotaButton" type="button" class="secondary-button" data-i18n="settings.openMiniQuota">Ouvrir la fenêtre miniature</button>
               </section>
             </div>
-          </article>
-          <article class="panel" aria-labelledby="settingsCostsHeading">
-            <div class="panel-heading">
-              <h2 id="settingsCostsHeading" data-i18n="settings.costs">Coûts</h2>
-            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="settingsCostsPanel" aria-labelledby="settingsCostsTab" tabindex="0" hidden>
             <div class="settings-section-body">
               <section class="settings-item">
-                <h3 data-i18n="pricing.title">Tarifs API</h3>
+                <h2 data-i18n="pricing.title">Tarifs API</h2>
                 <p class="dialog-copy" data-i18n="settings.pricingHint">Cette estimation reproduit les tarifs API Standard ou Fast observés et ne représente pas votre abonnement Codex.</p>
                 <button id="settingsPricingButton" type="button" class="secondary-button" data-i18n="action.pricing">Configurer les tarifs</button>
               </section>
               <form id="subscriptionForm" class="settings-item" aria-labelledby="settingsSubscriptionHeading">
                 <div class="settings-item-heading">
-                  <h3 id="settingsSubscriptionHeading" data-i18n="subscription.title">Abonnement mensuel</h3>
+                  <h2 id="settingsSubscriptionHeading" data-i18n="subscription.title">Abonnement mensuel</h2>
                   <span id="subscriptionPlan" class="quota-badge"></span>
                 </div>
                 <label for="subscriptionAmount" data-i18n="subscription.amount">Montant mensuel (USD)</label>
@@ -312,15 +312,12 @@
                 <p id="subscriptionStatus" class="kpi-meta" role="status" aria-live="polite"></p>
               </form>
             </div>
-          </article>
-          <article class="panel" aria-labelledby="settingsDataHeading">
-            <div class="panel-heading">
-              <h2 id="settingsDataHeading" data-i18n="settings.machinesProjects">Machines et projets</h2>
-            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="settingsDataPanel" aria-labelledby="settingsDataTab" tabindex="0" hidden>
             <div class="settings-section-body">
               <section class="settings-item" aria-labelledby="settingsMachinesHeading">
                 <div class="settings-item-heading">
-                  <h3 id="settingsMachinesHeading" data-i18n="settings.machines">Machines observées</h3>
+                  <h2 id="settingsMachinesHeading" data-i18n="settings.machines">Machines observées</h2>
                   <div class="hosted-only">
                     <a class="secondary-button settings-link" href="/admin" data-i18n="settings.openMachineAdmin">Gérer les machines</a>
                   </div>
@@ -328,7 +325,7 @@
                 <div id="settingsNodes"></div>
               </section>
               <section class="settings-item" data-local-only>
-                <h3 data-i18n="settings.source">Source des données</h3>
+                <h2 data-i18n="settings.source">Source des données</h2>
                 <p class="dialog-copy" data-i18n="settings.sourceCopy">Local lit les sessions de cette machine. Centralisé agrège les nœuds du réseau privé.</p>
                 <div class="data-mode-switch" role="group" aria-label="Source des données" data-i18n-aria="data.source">
                   <button type="button" data-data-mode="local" class="active" aria-pressed="true" data-i18n="data.local">Local</button>
@@ -339,11 +336,8 @@
                 <a class="secondary-button settings-link" href="#project-groups" data-i18n="groups.title">Regroupements de projets</a>
               </div>
             </div>
-          </article>
-          <article class="panel" aria-labelledby="settingsInterfaceHeading">
-            <div class="panel-heading">
-              <h2 id="settingsInterfaceHeading" data-i18n="settings.interface">Interface</h2>
-            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="settingsInterfacePanel" aria-labelledby="settingsInterfaceTab" tabindex="0" hidden>
             <div class="settings-section-body">
               <div class="settings-item">
                 <fieldset class="theme-picker">
@@ -363,12 +357,12 @@
                 </label>
               </div>
               <section id="pwaInstallCard" class="settings-item" tabindex="-1">
-                <h3 data-i18n="pwa.toastTitle">Installer Codex Usage</h3>
+                <h2 data-i18n="pwa.toastTitle">Installer Codex Usage</h2>
                 <p id="pwaInstallStatus" class="pwa-install-status" role="status" aria-live="polite"></p>
                 <button id="pwaInstallButton" type="button" class="secondary-button pwa-install-button" data-i18n="pwa.install" hidden>Installer l’application</button>
               </section>
             </div>
-          </article>
+          </div>
         </div>
       </section>
     </main>

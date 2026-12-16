@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v44-dashboard-quota-visibility`;
+const CACHE_NAME = `${CACHE_PREFIX}v45-settings-tabs`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",

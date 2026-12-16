@@ -42,6 +42,7 @@ function callCount(calls) { return calls?.summary?.count ?? calls.length; }
 const POLL_INTERVAL_MS = 15_000;
 const CUSTOM_RANGE_KEY = "codex-usage-custom-range";
 const DATA_MODE_KEY = "codex-usage-data-mode";
+const SETTINGS_TAB_KEY = "codex-usage-settings-tab";
 const DASHBOARD_QUOTA_VISIBILITY_KEY = "codex-usage-dashboard-quota-visibility-v1";
 const MINI_QUOTA_VISIBILITY_KEY = "codex-usage-mini-quota-visibility-v1";
 const TIME_FORMAT_KEY = "codex-usage-time-format";
@@ -568,6 +569,7 @@ function dismissPwaInstallToast() {
 async function requestPwaInstall() {
   const prompt = pwaInstallState.prompt;
   if (!prompt) {
+    selectSettingsTab($("#settingsInterfaceTab"));
     showPage("settings");
     setTimeout(() => {
       $("#pwaInstallCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -2631,6 +2633,45 @@ $("#quotaNext").addEventListener("click", () => {
   if (index > 0) { state.selectedQuotaReset = periods[index - 1].resetsAt; render(); void loadData(false, true); }
 });
 
+function selectSettingsTab(selected, remember = true) {
+  for (const tab of $$(".settings-tabs [role=tab]")) {
+    const active = tab === selected;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+  }
+  if (remember) {
+    try { localStorage.setItem(SETTINGS_TAB_KEY, selected.id); }
+    catch { /* The tab remains selected for this visit. */ }
+  }
+}
+
+function initializeSettingsTabs() {
+  const tabs = $$(".settings-tabs [role=tab]");
+  if (!tabs.length) return;
+  let saved;
+  try { saved = localStorage.getItem(SETTINGS_TAB_KEY); }
+  catch { /* The first tab is the default. */ }
+  selectSettingsTab(tabs.find((tab) => tab.id === saved) || tabs[0], false);
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectSettingsTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      let next;
+      switch (event.key) {
+        case "ArrowLeft": next = tabs.at(index - 1); break;
+        case "ArrowRight": next = tabs[(index + 1) % tabs.length]; break;
+        case "Home": next = tabs[0]; break;
+        case "End": next = tabs.at(-1); break;
+        default: return;
+      }
+      event.preventDefault();
+      selectSettingsTab(next);
+      next.focus();
+    });
+  });
+}
+
 function setActiveNav(section) {
   $$("[data-nav-section]").forEach((item) => {
     item.classList.toggle("active", item.dataset.navSection === section);
@@ -2718,6 +2759,7 @@ async function initializeDashboard() {
   if (runtimeCapabilities.runtime !== "hosted") maybeOpenAnnualRecap();
 }
 
+initializeSettingsTabs();
 initializePwa();
 void initializeDashboard();
 
