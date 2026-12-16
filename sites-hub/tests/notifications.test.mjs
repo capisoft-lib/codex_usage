@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { createECDH, randomBytes } from "node:crypto";
+import { createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 test("closed-tab notifications: private Worker, D1, cron, encrypted push, read receipts and revocation", async t => {
@@ -49,8 +49,11 @@ test("closed-tab notifications: private Worker, D1, cron, encrypted push, read r
   assert.equal(pushKey.length, 87);
   settings.enabled = true;
   settings.rules["bank.before"].channels = ["push"];
+  const ua = createECDH("prime256v1");
+  const user = ua.generateKeys();
+  const auth = randomBytes(16);
   const device = { endpoint: "https://fcm.googleapis.com/fcm/send/synthetic",
-    keys: { auth: randomBytes(16).toString("base64url"), p256dh: createECDH("prime256v1").generateKeys().toString("base64url") } };
+    keys: { auth: auth.toString("base64url"), p256dh: user.toString("base64url") } };
   const view = await req({ action: "subscribe", device, settings, version });
   assert.equal(view.devices.length, 1);
   assert.equal(view.key, undefined);
@@ -74,6 +77,35 @@ test("closed-tab notifications: private Worker, D1, cron, encrypted push, read r
   assert.equal(history[0].results.push, "sent");
   assert.equal((await req({ action: "read", ids: [history[0].id] })).history[0].read, true);
   assert.deepEqual((await (await call(null, "another")).json()).history, []);
+  const receipt = { action: "pushReceipt", id: history[0].id, shown: true };
+  assert.equal((await call(receipt)).status, 400);
+  const testPush = (await req({ action: "test", channel: "push" })).history[0];
+  // Decrypt the actual outgoing Worker request independently of WebCrypto.
+  const bytes = Buffer.from(delivered.at(-1).bytes);
+  const salt = bytes.subarray(0, 16);
+  const peer = bytes.subarray(21, 86);
+  const ikm = hkdfSync("sha256", ua.computeSecret(peer), auth,
+    Buffer.concat([Buffer.from("WebPush: info\0"), user, peer]), 32);
+  const key = hkdfSync("sha256", ikm, salt, "Content-Encoding: aes128gcm\0", 16);
+  const nonce = hkdfSync("sha256", ikm, salt, "Content-Encoding: nonce\0", 12);
+  const decipher = createDecipheriv("aes-128-gcm", Buffer.from(key), Buffer.from(nonce));
+  decipher.setAuthTag(bytes.subarray(-16));
+  const clear = Buffer.concat([decipher.update(bytes.subarray(86, -16)), decipher.final()]);
+  assert.equal(clear.at(-1), 2);
+  const payload = JSON.parse(clear.subarray(0, -1));
+  assert.equal(payload.tag, testPush.id);
+  assert.equal(payload.testReceipt, true);
+  receipt.id = payload.tag;
+  assert.equal((await call(receipt, "another")).status, 400);
+  assert.deepEqual(await req({ ...receipt, shown: false }), { ok: true });
+  assert.equal((await req()).history[0].pushReceipt, "pushBlocked");
+  assert.deepEqual(await req(receipt), { ok: true });
+  await req({ ...receipt, shown: false });
+  assert.equal((await req()).history[0].pushReceipt, "pushShown");
+  assert.equal(delivered.length, 2);
+  // Move past the rate limit without sending any more messages.
+  await db.prepare("UPDATE dashboard_notifications SET state_json=json_set(state_json, '$.history[0].at', 0) WHERE owner_id='owner'").run();
+  assert.equal((await call(receipt)).status, 400);
   status = 410;
   const expired = await req({ action: "test", channel: "push" });
   assert.equal(expired.history[0].results.push, "failed");

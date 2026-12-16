@@ -32,6 +32,7 @@ export function createNotificationEngine({ initial, persist, sources, getData, t
     for (const e of events) {
       const { language, zone, sound } = state.settings;
       const payload = { body: eventText(e, language, zone), silent: !sound, tag: e.id };
+      if (e.rule === "test" && e.channels.includes("push")) payload.testReceipt = true;
       await Promise.all(e.channels.filter(c => c !== "browser").map(async c => {
         try { e.results[c] = await transport.send(c, payload, state) ? "sent" : "failed"; }
         catch { e.results[c] = "failed"; }
@@ -112,6 +113,16 @@ export function createNotificationEngine({ initial, persist, sources, getData, t
       case "read":
         for (const e of state.history) if (input.ids.includes(e.id)) e.read = true;
         break;
+      case "pushReceipt": {
+        const event = state.history.find(e => e.id === input.id && e.rule === "test" && e.channels.includes("push"));
+        if (!event || typeof input.shown !== "boolean" || clock() - event.at > 10 * 60000) fail();
+        // A fast device can finish before the sender commits its transport result.
+        if (event.results.push === "pending") fail(409);
+        // One successful browser response takes precedence over failures on other devices.
+        if (event.pushReceipt === "pushShown" || (event.pushReceipt && !input.shown)) return view();
+        event.pushReceipt = input.shown ? "pushShown" : "pushBlocked";
+        break;
+      }
       case "claim":
       case "result": {
         const e = state.history.find(item => item.id === input.id);

@@ -85,10 +85,14 @@ export function mountNotifications(app, capabilities, translate) {
   }
   function history() {
     return center.view.history.map(e => {
-      const results = e.channels.map(c => t(c) + " · " + t(e.results[c])).join(" / ");
+      const results = e.channels.map(c => {
+        const result = e.results[c];
+        const status = c === "push" ? e.pushReceipt || (result === "sent" ? "pushAccepted" : result) : result;
+        return t(c) + " · " + t(status);
+      }).join(" / ");
       return `<article><time>${new Date(e.at).toLocaleString(app.language)}</time>
         <p>${esc(eventText(e, app.language, center.view.settings.zone))}</p>
-        <small class="${Object.values(e.results).includes("failed") ? "nc-error" : ""}">${esc(results || t(e.silent ? "silent" : "inbox"))}</small></article>`;
+        <small class="${e.pushReceipt === "pushBlocked" || Object.values(e.results).includes("failed") ? "nc-error" : ""}">${esc(results || t(e.silent ? "silent" : "inbox"))}</small></article>`;
     }).join("") || `<p class="nc-empty">${t("noHistory")}</p>`;
   }
   function message(key, error = false, code = "") {
@@ -193,7 +197,7 @@ export function mountNotifications(app, capabilities, translate) {
       }
       if (action.test) {
         const sent = await center.test(action.test);
-        message(sent ? "sent" : "failed", !sent);
+        message(!sent ? "failed" : action.test === "push" ? "pushAccepted" : "sent", !sent);
       }
       update();
     } catch (error) {

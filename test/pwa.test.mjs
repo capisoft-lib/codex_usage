@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { DASHBOARD_ASSETS } from "../scripts/dashboard-assets.mjs";
 
-async function workerHarness(baseUrl = "https://example.test/dashboard/", { cacheFailure, active } = {}) {
+async function workerHarness(baseUrl = "https://example.test/dashboard/", { cacheFailure, active, showNotification } = {}) {
   const handlers = {}, stored = new Map(), deleted = [];
   let fetchImpl = async () => new Response("network");
   const bucket = (name) => {
@@ -21,9 +21,9 @@ async function workerHarness(baseUrl = "https://example.test/dashboard/", { cach
   };
   const source = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   vm.runInNewContext(source, {
-    URL, Response,
+    URL, Response, setTimeout,
     self: {
-      registration: { active },
+      registration: { active, showNotification },
       location: new URL("sw.js", baseUrl),
       addEventListener: (name, handler) => { handlers[name] = handler; },
       skipWaiting() {}, clients: { claim() {} },
@@ -37,9 +37,9 @@ async function workerHarness(baseUrl = "https://example.test/dashboard/", { cach
   return {
     stored, deleted,
     setFetch(value) { fetchImpl = value; },
-    async lifecycle(name) {
+    async lifecycle(name, data) {
       let work;
-      handlers[name]({ waitUntil: (promise) => { work = promise; } });
+      handlers[name]({ data, waitUntil: (promise) => { work = promise; } });
       await work;
     },
     async request(path, mode = "navigate") {
@@ -97,6 +97,27 @@ test("scopes offline caching to the static dashboard shell", async () => {
   for (const asset of ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
     assert.ok(DASHBOARD_ASSETS.includes(asset), `${asset} must be part of the deterministic bundle`);
   }
+});
+
+test("push test acknowledges browser display separately without sharing content or duplicating notifications", async () => {
+  const requests = [];
+  let calls = 0;
+  const worker = await workerHarness(undefined, { showNotification: async () => {
+    if (++calls === 3) throw new Error("display refused");
+  } });
+  worker.setFetch(async (url, opts) => {
+    assert.equal(url, "/api/notifications");
+    requests.push(JSON.parse(opts.body));
+    return new Response(null, { status: requests.length === 1 ? 409 : 200 });
+  });
+  const payload = { tag: "id", body: "private" };
+  await worker.lifecycle("push", { json: () => payload });
+  assert.equal(requests.length, 0);
+  payload.testReceipt = true;
+  await worker.lifecycle("push", { json: () => payload });
+  await assert.rejects(worker.lifecycle("push", { json: () => payload }), /display refused/);
+  assert.equal(calls, 3);
+  assert.deepEqual(requests, [true, true, false].map(shown => ({ action: "pushReceipt", id: "id", shown })));
 });
 
 test("first install can receive push when caching fails, upgrades keep the working worker", async () => {

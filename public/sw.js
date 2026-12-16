@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v32-push`;
+const CACHE_NAME = `${CACHE_PREFIX}v33-push-receipt`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",
@@ -58,10 +58,30 @@ const NAVIGATION_ASSETS = new Map([
   [new URL("./mini", self.location).pathname, new URL("./mini.html", self.location).href],
 ]);
 
-self.addEventListener("push", event => {
-  const { body, silent, tag } = event.data.json();
-  event.waitUntil(self.registration.showNotification("Codex Usage", { body, silent, tag, icon: "./icon-192.png" }));
-});
+async function reportTest(id, shown) {
+  for (const delay of [0, 500, 1500]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    const response = await fetch("/api/notifications", {
+      method: "POST", credentials: "same-origin", redirect: "error", cache: "no-store",
+      headers: { "X-Codex-Notifications": "1", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "pushReceipt", id, shown }),
+    });
+    if (response.status !== 409) return;
+  }
+}
+
+async function receivePush(data) {
+  const { body, silent, tag, testReceipt } = data.json();
+  let shown = false;
+  try {
+    await self.registration.showNotification("Codex Usage", { body, silent, tag, icon: "./icon-192.png" });
+    shown = true;
+  } finally {
+    // Test only. The browser accepting the display request does not prove a human saw it.
+    if (testReceipt && tag) await reportTest(tag, shown).catch(() => {});
+  }
+}
+self.addEventListener("push", event => event.waitUntil(receivePush(event.data)));
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil(self.clients.openWindow(new URL("./#quota", self.location).href));

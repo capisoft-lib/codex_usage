@@ -17,7 +17,12 @@ async function handle(request: Request) {
       if (!input?.action) return json({}, 400);
     }
     const engine = await hostedNotifications(db(), owner, origin);
-    return json(await engine.request(input));
+    const result = await engine.request(input);
+    if (input?.action === "pushReceipt") {
+      console.info(input.shown ? "mesh.push.test.displayAccepted" : "mesh.push.test.displayFailed");
+      return json({ ok: true });
+    }
+    return json(result);
   } catch (error) {
     if (error instanceof Response) return error;
     const status = (error as { status?: number })?.status;

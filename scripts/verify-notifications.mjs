@@ -165,6 +165,23 @@ try {
   await dialog.locator("[data-connect=push]").click();
   await dialog.locator("[data-test=push]:disabled").waitFor();
   await page.keyboard.press("Escape");
+  await page.route("**/api/notifications", async route => {
+    const response = await route.fetch();
+    const view = await response.json();
+    view.history = [undefined, "pushShown", "pushBlocked"].map((pushReceipt, index) => ({
+      id: String(index), rule: "test", at: Date.now() - index * 60000, read: true,
+      channels: ["push"], results: { push: "sent" }, pushReceipt,
+    }));
+    await route.fulfill({ json: view });
+  });
+  await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/notifications")), page.reload()]);
+  await page.click("#notificationBell");
+  for (const label of ["Accepté par le service push", "Affichage accepté par le navigateur", "échec d’affichage"]) {
+    await dialog.getByText(label).waitFor();
+  }
+  await capture("push-receipt");
+  await page.keyboard.press("Escape");
+  await page.unroute("**/api/notifications");
   await page.unroute("**/api/capabilities");
   // No server capability: exercise the browser-only path.
   await page.route("**/api/capabilities", async route => {
