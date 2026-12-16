@@ -4,6 +4,7 @@
 
 - Configure quota and Banked Reset alerts from Settings and open unread history from the dashboard bell.
 - Add optional browser, desktop, Web Push, Telegram and email delivery, quiet hours, test sends and per-rule routing.
+- Deliver Web Push on the private Sites hub through a scheduled Mesh check, even with no open dashboard tab.
 - Track observed renewals and estimate early depletion for the 5-hour and weekly windows.
 
 ## 1.7.12 — 2026-12-15

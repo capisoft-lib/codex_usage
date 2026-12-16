@@ -2,6 +2,9 @@ import { languages } from "./notification-rules.js";
 
 // One column per supported dashboard locale, in languages order.
 const strings = {
+  asOf: "Last reading|Dernier relevé|Letzter Stand|Última lectura|Ultimo rilevamento|Última leitura|最終取得|Последнее обновление|上次读取",
+  background: "Web Push · even with the tab closed|Web Push · même onglet fermé|Web Push · auch bei geschlossenem Tab|Web Push · incluso con la pestaña cerrada|Web Push · anche a scheda chiusa|Web Push · mesmo com o separador fechado|Web Push · タブを閉じても通知|Web Push · даже при закрытой вкладке|Web Push · 关闭标签页后仍可接收",
+  activate: "Enable Web Push on this device|Activer le Web Push sur cet appareil|Web Push auf diesem Gerät aktivieren|Activar Web Push en este dispositivo|Attiva Web Push su questo dispositivo|Ativar Web Push neste dispositivo|この端末で Web Push を有効化|Включить Web Push на этом устройстве|在此设备上启用 Web Push",
   title: "Notifications|Notifications|Benachrichtigungen|Notificaciones|Notifiche|Notificações|通知|Уведомления|通知",
   alerts: "Alerts|Alertes|Hinweise|Alertas|Avvisi|Alertas|アラート|Оповещения|提醒",
   channels: "Channels|Canaux|Kanäle|Canales|Canali|Canais|配信先|Каналы|渠道",
@@ -30,7 +33,7 @@ const strings = {
   minutes: "Minutes before|Minutes avant|Minuten vorher|Minutos antes|Minuti prima|Minutos antes|何分前|За сколько минут|提前分钟数",
   browser: "Browser|Navigateur|Browser|Navegador|Browser|Navegador|ブラウザ|Браузер|浏览器",
   desktop: "Desktop",
-  push: "Mobile · Web Push",
+  push: "Web Push",
   telegram: "Telegram",
   email: "Email|E-mail|E-Mail|Correo|E-mail|E-mail|メール|Почта|电子邮件",
   connect: "Connect|Connecter|Verbinden|Conectar|Connetti|Ligar|接続|Подключить|连接",
@@ -75,5 +78,7 @@ export function eventText(event, lang, timeZone) {
   if (event.minutes) parts.push(new Intl.NumberFormat(lang, { style: "unit", unit: "minute" }).format(event.minutes));
   if (event.end) parts.push(tr(lang, group === "bank" && !event.group ? "expiry" : "reset") + " " +
     new Intl.DateTimeFormat(lang, { timeZone, dateStyle: "short", timeStyle: "short" }).format(event.end));
+  if (event.asOf) parts.push(tr(lang, "asOf") + " " +
+    new Intl.DateTimeFormat(lang, { timeZone, dateStyle: "short", timeStyle: "short" }).format(event.asOf));
   return parts.join(" · ");
 }

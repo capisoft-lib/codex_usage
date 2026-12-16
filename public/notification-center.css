@@ -18,6 +18,7 @@
 #notificationCenter button:disabled { opacity: .44; cursor: default; }
 #notificationCenter button:enabled:hover { filter: brightness(1.2); }
 #notificationCenter .nc-content { height: min(540px, 60dvh); padding: 12px 24px 20px; overflow: auto; overscroll-behavior: contain; }
+#notificationCenter .nc-background { margin: 0 0 14px; }
 #notificationCenter .nc-hint { margin: 0 0 12px; line-height: 1.6; }
 #notificationCenter details { border: 1px solid var(--line); margin-bottom: 10px; border-radius: 10px; }
 #notificationCenter summary { cursor: pointer; font-weight: 700; padding: 13px 15px; border-radius: 10px; background: var(--surface-raised); }

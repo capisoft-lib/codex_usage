@@ -8,7 +8,8 @@ import { defaults, checkedSettings, evaluate, isQuiet, languages, groups } from 
 import { ruleTitle, eventText } from "../public/notification-text.js";
 import { notificationService, allowedOrigin } from "../src/notification-service.mjs";
 import { normalizeAccountQuotas, applyAccountQuotas } from "../src/account-quota.mjs";
-import { createPushKey, delivery, pushRequest, subscription } from "../src/notification-delivery.mjs";
+import { createPushKey, pushRequest, subscription } from "../src/web-push.mjs";
+import { delivery } from "../src/notification-delivery.mjs";
 
 const min = 60000;
 const start = Date.parse("2026-12-26T05:18:31Z");
@@ -175,15 +176,15 @@ test("email, Telegram and native requests only use configured recipients", async
   assert.deepEqual(requests[1][1], { chat_id: "chat", text: "test", disable_notification: true });
 });
 
-test("Web Push payload decrypts on recipient side and VAPID signature verifies", () => {
+test("Web Push payload decrypts on recipient side and VAPID signature verifies", async () => {
   const ua = createECDH("prime256v1");
   const user = ua.generateKeys();
   const auth = Buffer.alloc(16, 5);
-  const key = createPushKey();
+  const key = await createPushKey();
   const device = { endpoint: "https://fcm.googleapis.com/fcm/send/mock",
     keys: { p256dh: user.toString("base64url"), auth: auth.toString("base64url") } };
-  assert.throws(() => subscription({ ...device, endpoint: "http://localhost:1234" }));
-  const { headers, body } = pushRequest(device, key, "mailto:owner@example.org", { body: "Quota épuisé" });
+  await assert.rejects(subscription({ ...device, endpoint: "http://localhost:1234" }));
+  const { headers, body } = await pushRequest(device, key, "mailto:owner@example.org", { body: "Quota épuisé" });
   const [header, claims, sig] = headers.Authorization.split(",")[0].slice(8).split(".");
   assert.ok(verify("sha256", Buffer.from(header + "." + claims),
     { key: createPublicKey({ key, format: "jwk" }), dsaEncoding: "ieee-p1363" }, Buffer.from(sig, "base64url")));

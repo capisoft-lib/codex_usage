@@ -6,6 +6,7 @@
   "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,
   "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
   "vars": {
     "MESH_UPSTREAM_ORIGIN": "https://your-private-site.example"
   },

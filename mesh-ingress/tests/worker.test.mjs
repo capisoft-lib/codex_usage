@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleMeshIngress } from "../src/worker.mjs";
+import { checkNotifications, handleMeshIngress } from "../src/worker.mjs";
 
 function limiter(success = true) {
   return { calls: [], async limit(input) { this.calls.push(input); return { success }; } };
@@ -23,6 +23,19 @@ function request(path, options = {}) {
     body: options.body ?? JSON.stringify({ nodeId: "node_test", payload: {} }),
   });
 }
+
+test("only the scheduled event can initiate a private quota check", async () => {
+  const env = environment();
+  assert.equal((await handleMeshIngress(request("/api/notifications/tick"), env)).status, 404);
+  await checkNotifications(env, async (url, opts) => {
+    assert.equal(url.href, "https://private.example/api/notifications/tick");
+    assert.equal(opts.redirect, "manual");
+    assert.equal(opts.headers["oai-sites-authorization"], "Bearer " + env.SITES_UPSTREAM_AUTH_TOKEN);
+    assert.match(opts.headers["x-mesh-schedule"], /^[0-9a-f]{64}$/);
+    return Response.json({ ok: true });
+  });
+  await assert.rejects(checkNotifications(env, async () => new Response(null, { status: 403 })));
+});
 
 test("health fails closed until every server-side binding is configured", async () => {
   const healthy = await handleMeshIngress(new Request("https://ingress.example/healthz"), environment());

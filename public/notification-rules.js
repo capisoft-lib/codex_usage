@@ -69,7 +69,7 @@ export function isQuiet(settings, now) {
 const minute = 60000;
 // Use only recent authoritative observations. Never promote a countdown or a
 // theoretical weekly period to a confirmed renewal.
-export function evaluate(settings, memory, data, now = Date.now()) {
+export function evaluate(settings, memory, data, now = Date.now(), cachedReminders = false) {
   if (!settings.enabled || !data || data.stale) return [];
   const events = [];
   const seen = memory.seen ??= {};
@@ -130,6 +130,13 @@ export function evaluate(settings, memory, data, now = Date.now()) {
     }
     if (!samples.length || at - samples.at(-1).at >= minute) samples.push({ at, remaining });
     memory[group] = { at, remaining, period, end, samples };
+  }
+  if (cachedReminders && !known && Array.isArray(meta.resetDeadlines) && read < now - 5 * minute &&
+      read >= (memory.bank?.at || 0)) {
+    for (const { expiresAt, count } of meta.resetDeadlines) {
+      const end = Date.parse(expiresAt);
+      before("bank", String(end), end, { count, asOf: read });
+    }
   }
   if (known) {
     const current = Object.fromEntries(meta.resetDeadlines.map(d => [Date.parse(d.expiresAt), d.count]));

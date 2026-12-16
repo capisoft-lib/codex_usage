@@ -20,6 +20,7 @@ export function mountNotifications(app, capabilities, translate) {
   const badge = bell.querySelector("span");
   const settings = $("#notificationSettings");
   const t = key => tr(app.language, key);
+  const hosted = capabilities.runtime === "hosted";
   let draft, version, tab, busy = false, refreshing = false;
   const find = selector => dialog.querySelector(selector);
   function update() {
@@ -51,7 +52,9 @@ export function mountNotifications(app, capabilities, translate) {
       </div></div>`;
   }
   function alerts() {
-    return `<p class="nc-hint">${t("list")} · <b>60, 10</b></p>` +
+    const prompt = hosted && center.support.push && !center.connected ?
+      `<button class="primary-button nc-background" data-tab="channels">${t("background")}</button>` : "";
+    return prompt + `<p class="nc-hint">${t("list")} · <b>60, 10</b></p>` +
       Object.entries(groups).map(([group, kinds]) => `<details data-group="${group}" ${group === "five" ? "open" : ""}>
         <summary>${t(group)} <span>${kinds.filter(k => draft.rules[group + "." + k].on).length} / ${kinds.length}</span></summary>
         ${kinds.map(k => ruleMarkup(group, k)).join("")}</details>`).join("") +
@@ -61,12 +64,12 @@ export function mountNotifications(app, capabilities, translate) {
     return channels.map(c => {
       const ready = center.ready[c];
       const connect = center.support[c] && (c === "push" || c === "browser" && !ready);
-      const note = c === "browser" ? t("tab") : !ready && !connect && center.shared ?
+      const note = c === "push" && center.support.push ? t("background") : c === "browser" ? t("tab") : !ready && !connect && center.shared && !hosted ?
         t("configure") + " · " + setup[c] : "";
       return `<div class="nc-service"><div><strong>${t(c)}</strong>
         <span class="${ready ? "nc-ok" : ""}">${ready ? t("ready") : !connect ? t("missing") : ""}</span>
         ${note ? `<small>${note}</small>` : ""}</div>
-        ${connect ? `<button class="secondary-button" data-connect="${c}">${t(c === "browser" ? "permission" : center.connected ? "disconnect" : "connect")}</button>` : ""}
+        ${connect ? `<button class="${hosted && c === "push" && !center.connected ? "primary-button" : "secondary-button"}" data-connect="${c}">${t(c === "browser" ? "permission" : center.connected ? "disconnect" : hosted ? "activate" : "connect")}</button>` : ""}
         <button class="secondary-button" data-test="${c}" ${ready ? "" : "disabled"}>${t("test")}</button></div>`;
     }).join("");
   }
@@ -100,6 +103,12 @@ export function mountNotifications(app, capabilities, translate) {
     content.innerHTML = ({ alerts, channels: channelList, prefs, history })[tab]();
     content.scrollTop = 0;
     if (tab === "history") { await center.read(); update(); }
+    if (tab === "channels" && hosted && !center.view.pushKey && center.support.push) {
+      const connect = find('[data-connect="push"]');
+      if (connect) connect.disabled = true;
+      await center.prepare();
+      if (connect) connect.disabled = false;
+    }
   }
   function open(first) {
     if (!center.view) {
@@ -164,7 +173,23 @@ export function mountNotifications(app, capabilities, translate) {
         if (needsBrowser && !center.ready.browser) message("permission", true);
         else message("saved");
       }
-      if (action.connect) { await center.connect(action.connect); await show("channels"); }
+      if (action.connect) {
+        if (action.connect === "push" && hosted && !center.connected) {
+          const enabled = structuredClone(draft);
+          enabled.enabled = true;
+          for (const rule of Object.values(enabled.rules)) {
+            if (!rule.on || rule.channels.includes("push")) continue;
+            // Keep custom routing when another device subscribes.
+            if (!center.ready.push) rule.channels = [...rule.channels.filter(c => c !== "browser"), "push"];
+          }
+          await center.connect("push", enabled, version);
+          draft = enabled;
+          version = center.view.version;
+          find("[data-pref=enabled]").checked = true;
+          message("saved");
+        } else await center.connect(action.connect);
+        await show("channels");
+      }
       if (action.test) {
         const sent = await center.test(action.test);
         message(sent ? "sent" : "failed", !sent);

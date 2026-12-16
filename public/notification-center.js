@@ -119,7 +119,10 @@ export function createCenter(app, capabilities) {
       if (channel === "browser") await deliver();
       return view.history.find(e => e.id === id)?.results[channel] === "sent";
     },
-    async connect(channel) {
+    async prepare() {
+      if (this.support.push && !view.pushKey) await request({ action: "prepare" });
+    },
+    async connect(channel, settings, version) {
       if (channel === "push" && this.connected) {
         await request({ action: "unsubscribe", hash });
         await device.unsubscribe();
@@ -132,7 +135,7 @@ export function createCenter(app, capabilities) {
       if (!registration?.active) throw new Error("No service worker");
       if (!view.pushKey) await request({ action: "prepare" });
       device = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: view.pushKey });
-      await request({ action: "subscribe", device: device.toJSON() });
+      await request({ action: "subscribe", device: device.toJSON(), settings: settings && checkedSettings(settings), version });
       hash = await deviceHash(device);
     },
   };

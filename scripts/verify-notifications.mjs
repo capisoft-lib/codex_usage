@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createECDH, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -23,7 +24,7 @@ const child = spawn(process.execPath, ["server.mjs"], { windowsHide: true, env: 
   CODEX_ARCHIVED_SESSIONS_PATH: path.join(root, "sessions"), CODEX_SESSION_INDEX_PATH: path.join(root, "index.jsonl"),
   SNAPSHOT_PATH: path.join(root, "snapshot.json"), NOTIFY_STATE_PATH: path.join(root, "notifications.json"),
   USAGE_DATABASE_PATH: path.join(root, "test.sqlite"), MESH_HUB_URL: "", MESH_AGENT_STATE_PATH: path.join(root, "agent.json"),
-  NOTIFY_RESEND_KEY: "", NOTIFY_TELEGRAM_TOKEN: "", NOTIFY_PUSH_CONTACT: "",
+  NOTIFY_RESEND_KEY: "", NOTIFY_TELEGRAM_TOKEN: "", NOTIFY_PUSH_CONTACT: "https://private.example",
 } });
 let browser;
 try {
@@ -118,7 +119,36 @@ try {
     assert.ok(dimensions.right <= width && dimensions.content <= dimensions.width + 2, JSON.stringify({ width, dimensions }));
   }
   await page.evaluate(() => { location.hash = "settings"; });
-  // No server capability: exercise the private-site/browser-only path.
+  // Test hosted opt-in with a synthetic browser subscription. Never contact a provider.
+  const fake = { endpoint: "https://fcm.googleapis.com/fcm/send/ui-test",
+    keys: { auth: randomBytes(16).toString("base64url"), p256dh: createECDH("prime256v1").generateKeys().toString("base64url") } };
+  await page.addInitScript(device => {
+    PushManager.prototype.subscribe = async function (opts) {
+      if (!opts.userVisibleOnly || !opts.applicationServerKey) throw new Error("Missing VAPID key");
+      return { ...device, toJSON: () => device, unsubscribe: async () => true };
+    };
+  }, fake);
+  await page.route("**/api/capabilities", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), runtime: "hosted" } });
+  });
+  await page.setViewportSize({ width: 390, height: 840 });
+  await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/notifications")), page.reload()]);
+  await page.click("#notificationSettings");
+  await dialog.locator(".nc-background").click();
+  await dialog.locator("[data-connect=push]:enabled").waitFor();
+  await capture("hosted");
+  await dialog.locator("[data-connect=push]").click();
+  await dialog.locator("[data-test=push]:enabled").waitFor();
+  await button("alerts").click();
+  assert.ok(await dialog.locator('[data-rule="bank.before"] [data-channel=push]').isChecked());
+  assert.equal(await dialog.locator('[data-rule="bank.before"] [data-channel=browser]').isChecked(), false);
+  await button("channels").click();
+  await dialog.locator("[data-connect=push]").click();
+  await dialog.locator("[data-test=push]:disabled").waitFor();
+  await page.keyboard.press("Escape");
+  await page.unroute("**/api/capabilities");
+  // No server capability: exercise the browser-only path.
   await page.route("**/api/capabilities", async route => {
     const response = await route.fetch();
     await route.fulfill({ json: { ...await response.json(), notifications: false } });
