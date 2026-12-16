@@ -6,23 +6,31 @@ COPY scripts ./scripts
 COPY src/cli-locale.mjs ./src/cli-locale.mjs
 RUN node scripts/build-dashboard-ui.mjs
 
-FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75 AS runtime
+FROM node:22.24.0-alpine3.24@sha256:c61d3350ca158f233d0089b94230c2225bbad04cf25d7c7b9f7dd1a113ff8a75 AS runtime-files
 
-# The runtime uses Node.js directly and has no npm dependencies. Remove the
-# bundled package managers so their unused dependency trees are not shipped.
-RUN apk upgrade --no-cache \
-    && apk add --no-cache 'musl>=1.2.6-r3' 'musl-utils>=1.2.6-r3' \
-       'busybox>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
-    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
-    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
-      /usr/local/bin/yarn /usr/local/bin/yarnpkg
+# Assemble a minimal Alpine root with a real APK inventory for SBOMs and
+# branch-specific audits. Only the Node binary comes from the Node installation.
+RUN apk --root /runtime --initdb --no-cache --no-scripts \
+      --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories \
+      add alpine-baselayout-data alpine-release apk-tools ca-certificates-bundle \
+          libatomic libstdc++ 'musl>=1.2.6-r3' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+    && cp /etc/passwd /etc/group /runtime/etc/ \
+    && mkdir -p /runtime/tmp /runtime/home/node /runtime/app-cache \
+       /runtime/codex-data/sessions /runtime/codex-data/archived_sessions \
+    && chmod 1777 /runtime/tmp \
+    && touch /runtime/codex-data/session_index.jsonl \
+    && chown -R node:node /runtime/home/node /runtime/app-cache /runtime/codex-data
+
+FROM scratch AS runtime
+COPY --from=runtime-files /runtime/ /
+COPY --from=runtime-files /usr/local/bin/node /usr/local/bin/node
 
 LABEL org.opencontainers.image.source="https://github.com/capisoft-lib/codex_usage" \
       org.opencontainers.image.documentation="https://github.com/capisoft-lib/codex_usage#readme" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.title="Local Usage Dashboard for Codex" \
       org.opencontainers.image.description="Independent local dashboard for Codex usage, token activity, and cost estimates" \
-      org.opencontainers.image.version="1.8.2"
+      org.opencontainers.image.version="1.8.3"
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -43,10 +51,6 @@ COPY --chown=node:node sites-hub/drizzle ./sites-hub/drizzle
 # module set so headless agents do not lose transitive imports as features grow.
 COPY --from=ui-build --chown=node:node /build/dist/dashboard/*.js ./public/
 COPY --from=ui-build --chown=node:node /build/dist/dashboard/*-LICENSE.txt ./public/
-
-RUN mkdir -p /app-cache /codex-data/sessions /codex-data/archived_sessions \
-    && touch /codex-data/session_index.jsonl \
-    && chown -R node:node /app-cache /codex-data
 
 USER node
 

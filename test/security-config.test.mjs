@@ -14,8 +14,9 @@ test("Docker exposes only the required Codex log sources", async () => {
   assert.doesNotMatch(compose, /auth\.json/i);
   assert.equal((compose.match(/read_only:\s*true/g) || []).length >= 4, true);
   assert.match(compose, /cap_drop:\s*\r?\n\s*- ALL/);
-  assert.match(dockerfile, /rm -rf \/usr\/local\/lib\/node_modules\/npm/);
-  assert.match(dockerfile, /rm -f \/usr\/local\/bin\/npm \/usr\/local\/bin\/npx/);
+  assert.match(dockerfile, /^FROM scratch AS runtime$/m);
+  assert.match(dockerfile, /^COPY --from=runtime-files \/usr\/local\/bin\/node \/usr\/local\/bin\/node$/m);
+  assert.doesNotMatch(dockerfile, /\b(?:busybox|npm|npx|corepack|yarn)\b/);
 });
 
 test("credential files are excluded from source control and Docker context", async () => {

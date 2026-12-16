@@ -22,7 +22,7 @@ export function compareUsageProfiles(left, right) {
     left.model.localeCompare(right.model) || String(left.effort).localeCompare(String(right.effort)) || left.tier.localeCompare(right.tier);
 }
 
-export function usageProfilesOfCalls(calls = []) {
+export function usageProfilesOfCalls(calls = [], grouped = false) {
   const profiles = new Map();
   for (const call of calls) {
     const model = String(call.model || "unknown");
@@ -32,7 +32,7 @@ export function usageProfilesOfCalls(calls = []) {
     const tier = canonicalServiceTier(call.serviceTier);
     const key = JSON.stringify([model, effort, tier, multiplier]);
     const profile = profiles.get(key) || { model, effort, multiplier, fast, tier, calls: 0 };
-    profile.calls += 1;
+    profile.calls += grouped ? call._count : 1;
     profiles.set(key, profile);
   }
   return [...profiles.values()].sort(compareUsageProfiles);

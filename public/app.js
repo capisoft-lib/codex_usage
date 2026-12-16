@@ -7,7 +7,7 @@ import { weeklyQuotaPeriods, quotaRemainingPercent, shortQuotaDisplay, quotaCoun
 import { quotaMetadata } from "./quota-data.js";
 import { createPageData } from "./page-data.js";
 import { SUBSCRIPTION_AMOUNTS_KEY, normalizeSubscriptionAmounts, subscriptionPlan } from "./project-allocation.js";
-import { SUBSCRIPTION_BILLING_KEY, normalizeBillingDay, subscriptionAmount } from "./subscription-cost.js";
+import { SUBSCRIPTION_BILLING_KEY, normalizeBillingDay, subscriptionAmount, subscriptionWeights } from "./subscription-cost.js";
 import { quotaPlanSegment } from "./quota-plans.js";
 import { sameQuotaReset } from "./quota-periods.js";
 import { mergeCreditBalanceHistory } from "./credit-balance.js";
@@ -674,7 +674,14 @@ function renderSubscriptionSettings() {
 }
 
 function currentProjectAllocations() {
-  if (state.data?.pageOnly) return state.data.pageData || {};
+  if (state.data?.pageOnly) {
+    const allocations = state.data.pageData || {};
+    const query = deferredProjectCostQuery(pageQuery());
+    if (!query || !state.priceVisibility.subscription) return allocations;
+    const key = `${state.dataMode}:${query}`;
+    return { ...allocations, subscription: pageCache.get(key)?.data.pageData.subscription,
+      subscriptionStatus: projectCostFailure === key ? "error" : pageCache.has(key) ? null : "loading" };
+  }
   if (!state.data) return {};
   const builder = createPageData(state.data, pageQuery(state.view));
   for (const session of state.data.sessions) {
@@ -953,7 +960,8 @@ function render() {
     renderKpis(overview, overviewCalls, sumUsage(overviewCalls));
     renderCostChart(overviewCalls, "#costChart");
     const groups = projectGroups(overview);
-    renderProjectRows("#overviewProjects", groups.slice(0, OVERVIEW_PROJECT_LIMIT), { navigate:true, totalCost:state.data?.pageData?.totals?.cost?.cost ?? groups.reduce((sum, group) => sum + group.cost.cost, 0), subscription:currentProjectAllocations().subscription });
+    const { subscription, subscriptionStatus } = currentProjectAllocations();
+    renderProjectRows("#overviewProjects", groups.slice(0, OVERVIEW_PROJECT_LIMIT), { navigate:true, totalCost:state.data?.pageData?.totals?.cost?.cost ?? groups.reduce((sum, group) => sum + group.cost.cost, 0), subscription, subscriptionStatus });
     renderRecentConversations(overview);
   } else if (state.view === "projects") renderProjectsPage(overviewSessions());
   else if (state.view === "quota") renderQuotaPage();
@@ -1480,7 +1488,7 @@ function subscriptionDisplay(allocation) {
   return { text, title:t(allocation.provisional ? "projects.subscriptionProvisional" : "projects.subscriptionEstimate") };
 }
 
-function renderProjectRows(selector, groups, { navigate = false, totalCost = null, subscription = null } = {}) {
+function renderProjectRows(selector, groups, { navigate = false, totalCost = null, subscription = null, subscriptionStatus = null } = {}) {
   const target = $(selector);
   if (!target) return;
   const total = totalCost ?? state.data?.pageData?.totals?.cost?.cost ?? groups.reduce((sum, group) => sum + group.cost.cost, 0);
@@ -1491,6 +1499,8 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
   }
   const pluralRules = new Intl.PluralRules(locale());
   const { api:showApi, subscription:showSubscription } = state.priceVisibility;
+  const pendingPrice = subscriptionStatus === "loading" ? { text:"…", title:t("quota.loading") }
+    : subscriptionStatus === "error" ? { text:"—", title:t("load.errorToast") } : null;
   target.innerHTML = groups.map((group, index) => {
     const active = isSelectedProject(group);
     const share = total ? group.cost.cost / total * 100 : 0;
@@ -1501,7 +1511,7 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
     const meta = [sessionLabel, `${formatCompact(tokens)}\u00a0${t("units.tokens")}`];
     if (showApi) meta.splice(1, 0, t("projects.apiShare", { n:new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(share) }));
     const subscriptionId = `${target.id}-subscription-${index}`;
-    const price = showSubscription ? subscriptionDisplay(subscription?.projects?.[group.key]) : null;
+    const price = showSubscription ? pendingPrice || subscriptionDisplay(subscription?.projects?.[group.key]) : null;
     const apiMarkup = showApi ? `<span class="project-value"><span class="project-value-label">${escapeHtml(t("projects.apiCost"))}</span> ${formatApiSummary(group.cost)}</span>` : "";
     const subscriptionMarkup = price ? `<span class="project-value project-subscription" id="${subscriptionId}" title="${escapeHtml(price.title)}"><span class="project-value-label">${escapeHtml(t("projects.subscriptionPrice"))}</span> ${escapeHtml(price.text)}</span>` : "";
     return `<button class="project-row${active ? " active" : ""}" type="button" data-project-index="${index}" aria-pressed="${active}" aria-label="${escapeHtml(t("projects.filter", { name: group.name }))}"${price ? ` aria-describedby="${subscriptionId}"` : ""}>
@@ -1522,8 +1532,8 @@ function renderProjectsPage(periodSessions) {
   const query = normalizeSearch(state.projectQuery);
   const allGroups = projectGroups(periodSessions);
   const groups = allGroups.filter((group) => !query || normalizeSearch(group.name).includes(query));
-  const { projectQuota, subscription } = currentProjectAllocations();
-  renderProjectRows("#projectList", groups, {totalCost:allGroups.reduce((sum, group) => sum + group.cost.cost, 0), subscription});
+  const { projectQuota, subscription, subscriptionStatus } = currentProjectAllocations();
+  renderProjectRows("#projectList", groups, {totalCost:allGroups.reduce((sum, group) => sum + group.cost.cost, 0), subscription, subscriptionStatus});
   renderProjectDetail(groups.find((group) => isSelectedProject(group)), projectQuota);
 }
 
@@ -1783,7 +1793,10 @@ function renderTable(sessions) {
     const haystack = normalizeSearch(`${sessionTitle(session)} ${session.tableNode} ${session.tableProject} ${session.tableModel} ${profileSearch} ${session.cwd || ""}`);
     return session.usage.totalTokens >= state.usageThreshold && (!query || haystack.includes(query));
   });
-  filtered.sort((left, right) => compareSessions(left, right) * (state.sortDirection === "asc" ? 1 : -1));
+  if (!pagination) {
+    for (const row of filtered) row.sortValue = sessionSortValue(row);
+    filtered.sort(compareSessions);
+  }
 
   const totalPages = Math.max(1, Math.ceil((pagination?.total ?? filtered.length) / state.pageSize));
   state.page = Math.min(Math.max(1, state.page), totalPages);
@@ -1831,21 +1844,27 @@ function normalizeSearch(value) {
   return String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(locale()).trim();
 }
 
+function sessionSortValue(row) {
+  switch (state.sortKey) {
+    case "title": return sessionTitle(row);
+    case "node": return row.tableNode;
+    case "project": return row.tableProject;
+    case "model": return row.tableModel;
+    case "lastCall": return Date.parse(row.tableLastCall) || 0;
+    case "exchanges": return row.exchanges;
+    case "calls": return row.modelCalls;
+    case "duration": return row.durationMs;
+    case "cost": return row.tableCost.ratedCalls ? row.tableCost.cost : null;
+    case "subscription": return subscriptionAmount(row.subscription, state.subscriptionAmounts, subscriptionPlan(state.data?.weeklyQuota));
+    default: return row.usage.totalTokens;
+  }
+}
+
 function compareSessions(left, right) {
-  const values = {
-    title: [sessionTitle(left), sessionTitle(right)],
-    node: [left.tableNode, right.tableNode],
-    project: [left.tableProject, right.tableProject],
-    model: [left.tableModel, right.tableModel],
-    lastCall: [Date.parse(left.tableLastCall) || 0, Date.parse(right.tableLastCall) || 0],
-    exchanges: [left.exchanges, right.exchanges],
-    calls: [left.modelCalls, right.modelCalls],
-    tokens: [left.usage.totalTokens, right.usage.totalTokens],
-    duration: [left.durationMs, right.durationMs],
-    cost: [left.tableCost.cost, right.tableCost.cost],
-  }[state.sortKey] || [left.usage.totalTokens, right.usage.totalTokens];
-  if (typeof values[0] === "string") return values[0].localeCompare(values[1], locale(), { sensitivity: "base" });
-  return values[0] - values[1];
+  const values = [left.sortValue,right.sortValue];
+  if ((values[0] == null) !== (values[1] == null)) return values[0] == null ? 1 : -1;
+  const order = typeof values[0] === "string" ? values[0].localeCompare(values[1], locale(), { sensitivity: "base" }) : values[0] - values[1];
+  return (order || left.id.localeCompare(right.id)) * (state.sortDirection === "asc" ? 1 : -1);
 }
 
 async function openDrawer(id) {
@@ -2027,6 +2046,8 @@ let dataModeRequest = Promise.resolve();
 let fullUsageData = null;
 let pageLoadTimer = null;
 const pageCache = new Map();
+let projectCostRequest = null;
+let projectCostFailure = null;
 const annualPageRequests = new Map();
 const knownRecapYears = new Map();
 const recordedRecaps = new Set();
@@ -2095,6 +2116,35 @@ function cachePage(key, result) {
   pageCache.delete(key);
   pageCache.set(key, { ...result, receivedAt: Date.now() });
   while (pageCache.size > 4) pageCache.delete(pageCache.keys().next().value);
+}
+
+function deferredProjectCostQuery(page) {
+  if (page.projectSubscription !== "omit") return null;
+  const { start, end, billingDay, billingTimeZone, projectGroups, unknownProject } = page;
+  return JSON.stringify({ view:"projects", projectSubscription:"only", start, end, billingDay, billingTimeZone, projectGroups, unknownProject });
+}
+
+async function loadDeferredProjectCost(source, page, force) {
+  const query = deferredProjectCostQuery(page);
+  const key = `${source}:${query}`;
+  if (projectCostRequest?.key === key) return;
+  projectCostRequest?.controller.abort();
+  if (!query || !state.priceVisibility.subscription) return;
+  const controller = new AbortController();
+  projectCostRequest = { key, controller };
+  const cached = pageCache.get(key);
+  try {
+    const result = await fetchPage(source, query, cached, force, AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]));
+    cachePage(key, result);
+    if (projectCostFailure === key) projectCostFailure = null;
+    if (result.data === cached?.data) return;
+  } catch {
+    if (controller.signal.aborted) return;
+    if (!pageCache.has(key)) projectCostFailure = key;
+  } finally {
+    if (projectCostRequest?.controller === controller) projectCostRequest = null;
+  }
+  if (state.data?.requestKey === pageRequestKey() && `${state.dataMode}:${deferredProjectCostQuery(pageQuery())}` === key) render();
 }
 
 async function requestAnnualPage(source, query, { reuse = false, force = false } = {}) {
@@ -2269,7 +2319,8 @@ async function loadData(force = false, silent = false) {
   const quotaView = state.view === "quota";
   const statisticsView = state.view === "statistics";
   const source = state.dataMode;
-  const query = quotaView ? null : JSON.stringify(pageQuery());
+  const page = quotaView ? null : pageQuery();
+  const query = page && JSON.stringify(page);
   const key = quotaView ? `${source}:quota:${state.selectedQuotaReset || "current"}` : `${source}:${query}`;
   const quotaPrefix = `${source}:quota:`;
   if (dataRequest && !dataController?.signal.aborted && (dataRequestKey === key || (quotaView && dataRequestKey?.startsWith(quotaPrefix) && sameQuotaReset(dataRequestKey.slice(quotaPrefix.length), state.selectedQuotaReset)))) return dataRequest;
@@ -2278,8 +2329,12 @@ async function loadData(force = false, silent = false) {
   dataController = controller;
   dataRequestKey = key;
   const missingPage = !quotaView && (!state.data || (state.data.pageOnly && state.data.requestKey !== key));
+  const cachedProjects = missingPage && !force && page?.projectSubscription === "omit" ? pageCache.get(key) : null;
   let pageError = null;
-  if (!state.data || missingPage) setPageLoading(true);
+  if (cachedProjects) {
+    applyUsageData({...cachedProjects.data, stale:true});
+    setPageLoading(false);
+  } else if (!state.data || missingPage) setPageLoading(true);
 
   if (!silent) $("#refreshButton").classList.add("loading");
   dataRequest = (async () => {
@@ -2289,7 +2344,11 @@ async function loadData(force = false, silent = false) {
         const data = await requestAnnualPage(source, query, { force, reuse: missingPage && !force });
         if (!controller.signal.aborted) applyUsageData(data);
       } else {
-        const result = await fetchPage(source, query, pageCache.get(key), force, controller.signal);
+        const loading = fetchPage(source, query, pageCache.get(key), force, controller.signal);
+        // Keep the list independent of pricing, but overlap both network trips.
+        const parallelCosts = page.view === "projects" && page.projectSubscription === "omit" && !page.project;
+        if (parallelCosts) void loadDeferredProjectCost(source, page, force);
+        const result = await loading;
         const { data } = result;
         if (controller.signal.aborted) return;
         data.requestKey = key;
@@ -2297,6 +2356,7 @@ async function loadData(force = false, silent = false) {
         if (data.pageData?.view === "conversations") { state.page = data.pageData.page; data.requestKey = pageRequestKey(); }
         cachePage(key, result);
         applyUsageData(data);
+        if (!parallelCosts) void loadDeferredProjectCost(source, page, force);
       }
       if (force && !controller.signal.aborted) toast(t(source === "centralized" ? "refresh.doneCentralized" : "refresh.done"));
     } catch (error) {
@@ -2338,6 +2398,8 @@ function pageQuery(view = state.view, id = null) {
   const fixedEnd = state.transientRange || (state.period === "custom" && state.customRange.end);
   const zoom = state.chartZoom["#costChart"]?.at(-1);
   const clearTableFilters = ["detail", "pricing"].includes(view) && state.view !== "conversations";
+  const projectView = ["overview", "projects"].includes(view);
+  const longRange = !range.start || +(range.end || requestNow) - +range.start >= 60 * 86400000;
   let buckets = [];
   if (view === "overview") {
     const seed = state.period === "all" && state.data?.firstSessionAt ? [{timestamp:state.data.firstSessionAt}] : [];
@@ -2346,9 +2408,13 @@ function pageQuery(view = state.view, id = null) {
     if (!fixedEnd && last && last.end.getTime() <= requestNow.getTime() + 1) last.end = new Date(requestNow.getTime() + 60000);
   }
   return { view, id, pricingCompact:view === "pricing", projectGroups: view === "project-groups" ? [] : effectiveProjectGroups(), start:view === "project-groups" ? null : range.start?.toISOString() || null, end:view === "project-groups" ? null : fixedEnd ? range.end?.toISOString() : null,
-    ...(["overview", "projects"].includes(view) || (view === "conversations" && state.priceVisibility.subscription)
+    ...(view === "projects" && !state.selectedProject ? {includeProjectQuota:false} : {}),
+    ...(runtimeCapabilities.runtime === "hosted" && projectView && longRange ? {projectSubscription:"omit"} : {}),
+    ...(projectView || (view === "conversations" && state.priceVisibility.subscription)
       ? { billingDay:state.billingDay, billingTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
     ...(view === "conversations" ? { conversationSubscription:state.priceVisibility.subscription } : {}),
+    ...(view === "conversations" && state.sortKey === "subscription" && state.priceVisibility.subscription
+      ? { subscriptionWeights:subscriptionWeights(state.subscriptionAmounts) } : {}),
     node:clearTableFilters ? "all" : state.node, model:clearTableFilters ? "all" : state.model, folders:clearTableFilters ? [] : [...state.folders].sort(), search:clearTableFilters ? "" : state.query, usageThreshold:clearTableFilters ? 0 : state.usageThreshold,
     page:state.page, pageSize:state.pageSize, sortKey:state.sortKey, sortDirection:state.sortDirection,
     project:state.selectedProject?.key, locale:locale(), unknownProject:t("projects.unknown"), untitled:t("conversation.untitled"), localNode:t("node.local"),
@@ -2363,7 +2429,9 @@ function schedulePageLoad() {
   dataController = null; dataRequest = null; dataRequestKey = null;
   setPageLoading(true);
   $("#freshness").textContent = t("quota.loading");
-  pageLoadTimer = setTimeout(()=>void loadData(false,true),180);
+  // Keep the typing debounce, but start explicit pagination and sorting immediately.
+  pageLoadTimer = setTimeout(()=>void loadData(false,true),
+    state.view === "conversations" && document.activeElement !== $("#searchInput") ? 0 : 180);
 }
 let cachedPricing = null;
 
@@ -2639,7 +2707,8 @@ $("#subscriptionForm").addEventListener("submit", (event) => {
 });
 $$("[data-price-setting]").forEach(input => input.addEventListener("change", () => {
   state.priceVisibility[input.dataset.priceSetting] = input.checked;
-  if (!state.priceVisibility.api && state.sortKey === "cost") {
+  if ((!state.priceVisibility.api && state.sortKey === "cost") ||
+      (!state.priceVisibility.subscription && state.sortKey === "subscription")) {
     state.sortKey = "lastCall";
     state.sortDirection = "desc";
     state.page = 1;

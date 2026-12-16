@@ -1,3 +1,4 @@
+import { refreshProjectDays } from './storage/project-rollups.mjs';
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { normalizeQuotaPeriods } from "../public/quota-periods.js";
@@ -261,6 +262,7 @@ export class MeshHubStore {
           .run(node.id, id);
       for (const session of payload.upserts)
         this.repository.writeSession(node.id, session);
+      refreshProjectDays(this.repository.database, {node:node.id}, -1).execute();
       this.raw
         .prepare(
           `UPDATE mesh_nodes SET last_sequence=?,last_seen=?,last_generated_at=?,analyzer_version=?,privacy_json=?,

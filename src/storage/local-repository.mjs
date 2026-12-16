@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { callFromRow, turnFromRow } from "./relational-reader.mjs";
+import { refreshProjectDays } from './project-rollups.mjs';
 import { transaction } from "./sqlite.mjs";
 
 export const LOCAL_OWNER = "local";
@@ -108,6 +109,7 @@ export class LocalRepository {
         "DELETE FROM mesh_sessions WHERE node_id=? AND session_id=?",
       );
       for (const id of existing) remove.run(LOCAL_NODE, id);
+      refreshProjectDays(this.database, {node:LOCAL_NODE}, -1).execute();
       const { sessions, ...metadata } = data;
       this.setMetadata("usage", {
         metadata,

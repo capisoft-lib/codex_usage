@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.3 — 2026-12-16
+
+- Speed up Projects and Conversations over long date ranges by reusing daily usage totals. Full session history stays available.
+- Sort Conversations by subscription price or API cost across all matching pages. Both sorts use unrounded amounts and keep unavailable prices last.
+- Reduce the data read for search and calculate API prices only after filtering the results.
+- Ship smaller Docker runtimes for both the dashboard and the headless collector. Both start Node directly and omit BusyBox and the shell. Use `docker exec <container> node --version` for a runtime check.
+
 ## 1.8.2 — 2026-12-16
 
 - Show **Subscription Price** under API Cost in Overview and Projects. Configure the monthly amount and billing renewal day in Settings → Costs.
