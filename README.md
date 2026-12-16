@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard hosted with OpenAI Sites or on your own server.
 
-[**Stable release 1.7.12**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.7.12) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.8.0**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.0) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ![Local Usage dashboard showing API-equivalent cost, Codex credits, activity and a project breakdown](docs/screenshots/overview.png)
 
@@ -33,6 +33,28 @@ Available Codex reset credits automatically appear under the quota forecast with
 
 When Codex reports a finite account credit balance, the weekly quota page shows that balance and its observation time. The consumption panel plots the balance on a separate credit scale using readings from Codex session logs and the local App Server. It shows the net balance change over the observed part of the selected week. Readings can include complimentary and purchased credits in a single balance.
 
+### Quota notifications
+
+Open **Settings → Quotas → Manage notifications** to enable alerts. Select the channels for each rule and save. The bell opens the last 100 events and marks them read. Use **Channels** to grant browser permission, register a Web Push device or send a real test. Tests bypass the master switch and quiet hours.
+
+- **Banked Resets** defaults to reminders 60 and 10 minutes before each expiry. Enter minutes separated by commas. Credits sharing a deadline are grouped. An increase indicates a new credit. A decrease before the deadline suggests redemption, and disappearance at or after the deadline suggests expiry. Codex supplies quantities and deadlines, so a change during a monitoring gap can be ambiguous.
+- **5-hour and weekly quotas** support remaining percentages, exhaustion, advance reminders, confirmed renewals and optional depletion forecasts. The 5-hour rule can also report the first activity in a new window. Forecasts extrapolate recent observations over up to 30 minutes or six hours respectively. They need at least five minutes or one hour of history. An elapsed countdown alone never confirms renewal.
+- **Preferences** controls the monitored source, sound where supported and quiet hours in the time zone of the browser saving the settings. Quiet events only appear in history. Turning alerts off retains the rules. Alerts start disabled.
+
+The Node dashboard checks every 15 seconds while running. Allow for the collector refresh interval. Observations older than five minutes are ignored for consumption and renewal. The hosted scheduler can remind you of an upcoming Banked Reset using the last known deadline while collectors are offline, with its observation time in the message. Banked Reset alerts need a collector with live Codex account access. A container reading only session files does not have those credentials. Use one dashboard server per account to share alerts across machines. Independent servers cannot coordinate. The private Sites hub uses D1 and a minute trigger on the Mesh ingress for Web Push. In **Channels**, enable Web Push on each device to subscribe. The first subscription routes enabled browser alerts to push. Deployments without access to the notification API use browser storage and browser delivery with the tab open. Background tabs can be throttled.
+
+| Channel | Setup |
+| --- | --- |
+| Browser | Allow notifications on a secure origin or localhost and keep a dashboard tab open. One tab claims each browser alert. |
+| Desktop | Start the dashboard through `npm run start:desktop` with its local port free. The helper owns the server and can notify while the mini window is closed. |
+| Mobile Web Push | Set `NOTIFY_PUSH_CONTACT` to a valid mailto URL. On the phone open the HTTPS dashboard, install the web app if required, and connect from Channels. Repeat for each device. |
+| Telegram | Set `NOTIFY_TELEGRAM_TOKEN` and `NOTIFY_TELEGRAM_CHAT` on the server. |
+| Email | Set `NOTIFY_RESEND_KEY`, `NOTIFY_EMAIL_FROM` and `NOTIFY_EMAIL_TO` on the server for Resend. |
+
+Pass these variables to the Node process or use the Compose environment file. Restart after changing them. The browser never receives provider secrets. Outbound messages contain quota information and dates. Sent indicates acceptance by the channel, not confirmation that the person saw it. Keep the private `notifications.json` beside the snapshot or `mesh-notifications.json` beside the hub store (override with `NOTIFY_STATE_PATH`) out of version control. It contains rules, event history, push subscriptions and the VAPID key.
+
+By default the notification API is loopback-only. For a trusted private reverse proxy, set `NOTIFY_ORIGIN` to the exact HTTPS origin without a trailing slash. The proxy must authenticate access, preserve Host and prevent direct access to the backend. Origin checks do not authenticate users. Settings and push recipients are shared across this server. Keep it private.
+
 ### Weekly quota chart behavior
 
 - The activity bars show hourly API-equivalent cost. The forecast chart below uses the percentage of the account's weekly quota consumed. The credit balance has its own chart and units.
@@ -42,7 +64,7 @@ When Codex reports a finite account credit balance, the weekly quota page shows 
 
 **Target dates → Add a date** also lets you name personal deadlines, such as a project delivery. Dates are entered and displayed in UTC and saved in this browser. Each date within the displayed quota period gets a numbered vertical guide and the corresponding usage estimate. Dates outside that period remain listed; forecasts do not extend across a reset. Targets can be edited or deleted and do not change the quota or simulate a reset.
 
-Choose **Settings → Appearance** for the original green theme or the blue, violet and amber palettes. The choice applies immediately to the dashboard and its charts, persists in this browser and synchronizes across tabs on the same origin. Local and hosted dashboards share the same themes. See [UI themes](docs/ui-themes.md) to add a palette.
+Choose your theme in **Settings → Interface**. The choice applies immediately to the dashboard and its charts, persists in this browser and synchronizes across tabs on the same origin. Local and hosted dashboards share the same themes. See [UI themes](docs/ui-themes.md) to add a palette.
 
 The **Projects** page combines conversations without an identifiable project into one **No project** entry, across machines. Its totals and recent conversations follow the selected period. Open its conversations to filter by this project identity, including sessions without a working folder. The entry also appears in the overview and project group settings when relevant sessions exist.
 
@@ -202,20 +224,23 @@ Desktop validation: after `npm run build:ui`, run `npm test --prefix desktop` in
 
 The dashboard image runs as a non-root user with all Linux capabilities removed. Only the three required Codex sources are mounted read-only; the `.codex` root and `auth.json` are never mounted. A named volume preserves the derived snapshot and, when enabled, the reporting agent's device identity.
 
-### Build the 1.7.12 dashboard from source
+### Build the 1.8.0 dashboard from source
 
-From a checkout of the GitHub tag `v1.7.12`, build the dashboard for your machine:
+Build the dashboard image from this checkout.
 
 ```sh
-docker build --target dashboard -t capitaine/codex-usage-dashboard:1.7.12 .
+docker build --target dashboard -t capitaine/codex-usage-dashboard:1.8.0 .
 ```
 
 ### Published dashboard image
 
-The public Linux AMD64/ARM64 image is:
+Docker Hub publishes the dashboard and headless collector for Linux AMD64 and ARM64.
 
 ```text
+capitaine/codex-usage-dashboard:1.8.0
 capitaine/codex-usage-dashboard:latest
+capitaine/codex-usage-dashboard:1.8.0-agent
+capitaine/codex-usage-dashboard:agent
 ```
 
 The 1.0.2 release is also mirrored at `ghcr.io/capisoft-lib/codex-usage-dashboard:1.0.2`.

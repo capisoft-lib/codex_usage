@@ -2,7 +2,7 @@
 
 The editable UI lives in `public/`. Do not edit `dist/dashboard/` or `sites-hub/public/dashboard/`; the bundle scripts generate them.
 
-The dashboard offers four dark palettes in Settings → Appearance. Green remains the default. The `codex-usage-theme` browser preference is applied by the blocking, same-origin `themes.js` script before the stylesheet loads. No inline script, remote asset, API call or account setting is required. Unknown values fall back to green; unavailable storage still allows switching for the current tab. Browser storage events synchronize other tabs, including preference removal.
+The dashboard offers four dark palettes in Settings → Interface. Green remains the default. The `codex-usage-theme` browser preference is applied by the blocking, same-origin `themes.js` script before the stylesheet loads. No inline script, remote asset, API call or account setting is required. Unknown values fall back to green; unavailable storage still allows switching for the current tab. Browser storage events synchronize other tabs, including preference removal.
 
 To add a theme:
 

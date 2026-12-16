@@ -27,6 +27,10 @@ sessions/
 archived_sessions/
 session_index.jsonl
 usage-snapshot*.json
+notifications.json
+notifications.json.tmp
+mesh-notifications.json
+mesh-notifications.json.tmp
 *.jsonl
 *.sqlite
 *.sqlite-*

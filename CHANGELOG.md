@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0 — 2026-12-16
+
+- Configure quota and Banked Reset alerts from Settings and open unread history from the dashboard bell.
+- Add optional browser, desktop, Web Push, Telegram and email delivery, quiet hours, test sends and per-rule routing.
+- Deliver Web Push on the private Sites hub through a scheduled Mesh check, even with no open dashboard tab.
+- Track observed renewals and estimate early depletion for the 5-hour and weekly windows.
+- Organize Settings into Quotas, Costs, Machines and Projects, and Interface tabs. Remember the last tab on each browser.
+- Control the dashboard's 5-hour and weekly quota summaries separately from the mini window.
+- Show quota points on project rows only when a reading supports attribution or gives a measurable threshold.
+
 ## 1.7.12 — 2026-12-15
 
 - Open **Statistics** for a private annual recap with five cards covering activity, projects, models, the busiest month, and the year in review. Expand each card for more detail and replay the introduction from the Statistics page.

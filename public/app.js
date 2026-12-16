@@ -1,3 +1,4 @@
+import { mountNotifications } from "./notification-ui.js";
 import { conversationTitle } from "./conversation-title.js";
 import { featuredRecapYear } from "./annual-recap-data.js";
 import { createAnnualRecapDialog, createAnnualRecapView, RECAP_I18N } from "./annual-recap-ui.js";
@@ -13,7 +14,7 @@ import { codexCreditsOfCalls as rawCreditsOfCalls, fastMultiplierFor, usageProfi
 import { apiCostOfCalls, apiPriceFor, mergeApiPricing } from "./api-pricing.js";
 import { PRICING_CATALOG } from "./pricing-catalog.js";
 import { PRICING_I18N, createPricingReport, pricingCatalogLabel, pricingHistoryMarkup, pricingDiagnosticsMarkup, serviceTierBadge } from "./pricing-ui.js";
-import { ADDITIONAL_I18N, LOCALE_TAGS, THEME_I18N, TIME_FORMAT_I18N, GROUP_I18N, MIGRATION_I18N, QUOTA_CHANGE_I18N, CREDIT_BALANCE_I18N, PROJECT_QUOTA_I18N, resolveLanguage } from "./translations.js";
+import { ADDITIONAL_I18N, LOCALE_TAGS, THEME_I18N, TIME_FORMAT_I18N, SETTINGS_LAYOUT_I18N, GROUP_I18N, MIGRATION_I18N, QUOTA_CHANGE_I18N, CREDIT_BALANCE_I18N, PROJECT_QUOTA_I18N, resolveLanguage } from "./translations.js";
 import { chartDrilldownBuckets, chartDrilldownFilterRange, monthlyChartBuckets, nextChartGranularity, percentageOf, stackedChartSegments } from "./visualization.js";
 import { latestTimestamp as rawLatestTimestamp, normalizeCustomRange, resolveDateRange, resolveWeeklyRange, timestampInRange, toDateTimeLocalValue } from "./date-range.js";
 import { createForecastGoalsController, FORECAST_GOALS_I18N } from "./forecast-goals.js";
@@ -41,6 +42,8 @@ function callCount(calls) { return calls?.summary?.count ?? calls.length; }
 const POLL_INTERVAL_MS = 15_000;
 const CUSTOM_RANGE_KEY = "codex-usage-custom-range";
 const DATA_MODE_KEY = "codex-usage-data-mode";
+const SETTINGS_TAB_KEY = "codex-usage-settings-tab";
+const DASHBOARD_QUOTA_VISIBILITY_KEY = "codex-usage-dashboard-quota-visibility-v1";
 const MINI_QUOTA_VISIBILITY_KEY = "codex-usage-mini-quota-visibility-v1";
 const TIME_FORMAT_KEY = "codex-usage-time-format";
 const HOSTED_RUNTIME_HINT = location.pathname?.startsWith("/dashboard/") || new URLSearchParams(location.search).get("hosted") === "1";
@@ -163,7 +166,7 @@ const PAGE_I18N = {
     "quota.theoretical": "Semaine théorique", "quota.awaitingObservation": "En attente d’une première observation Codex",
     "quota.historyLabel": "Historique du quota", "quota.previous": "Période précédente", "quota.next": "Période suivante", "quota.period": "Période de quota", "quota.current": "En cours", "quota.plan": "Abonnement : {plan}", "quota.planUnknown": "Tier non communiqué", "quota.plan.free": "Free", "quota.plan.plus": "Plus", "quota.plan.pro": "Pro", "quota.plan.prolite": "Pro (prolite)", "quota.observedAt": "Observé le {date}", "quota.estimatedCapacity": "Capacité estimée", "quota.capacityUnavailable": "Consommation insuffisante pour calibrer la capacité", "quota.capacityMeta": "extrapolée depuis {n} % observés · {plan}", "quota.historicalForecast": "Période terminée : la prévision est réservée au quota en cours.",
     "quota.forecastEyebrow": "CONSOMMATION", "quota.forecastTitle": "Évolution de la consommation du quota", "quota.forecastHint": "EMA 24 h · recalée sur le quota Codex", "quota.forecastAtReset": "Prévision au reset", "quota.emaHour": "Moyenne EMA / heure", "quota.emaDay": "Moyenne EMA / jour", "quota.margin": "{n} % de marge prévue", "quota.overrun": "{n} % au-dessus de la limite", "quota.actual": "Consommé", "quota.projected": "Prévision", "quota.limit": "Limite 100 %", "quota.renew": "Début", "quota.reset": "Reset", "quota.observed": "Observé", "quota.unavailable": "Prévision indisponible : le quota hebdomadaire et sa date de reset doivent être communiqués.", "quota.insufficient": "Pas encore assez de consommation observée pour calibrer la prévision.", "quota.forecastAria": "Consommation hebdomadaire observée et projetée du quota",
-    "settings.source": "Source des données", "settings.sourceCopy": "Local lit les sessions de cette machine. Centralisé agrège les nœuds du réseau privé.", "settings.pricingHint": "Cette estimation reproduit les tarifs API Standard ou Fast observés et ne représente pas votre abonnement Codex.", "settings.machines": "Machines observées", "settings.noMachines": "Aucune machine mesh pour le moment. Le mode local n’affiche que ce PC.", "settings.machineAdmin": "Administration Mesh", "settings.machineAdminCopy": "Ajoutez ou révoquez les machines autorisées à synchroniser avec ce Site privé.", "settings.openMachineAdmin": "Gérer les machines", "brand.taglineHosted": "pour Codex · centralisé privé", "license.independentHosted": "Dashboard privé et indépendant pour les métadonnées Codex agrégées.",
+    "settings.source": "Source des données", "settings.sourceCopy": "Local lit les sessions de cette machine. Centralisé agrège les nœuds du réseau privé.", "settings.pricingHint": "Cette estimation reproduit les tarifs API Standard ou Fast observés et ne représente pas votre abonnement Codex.", "settings.machines": "Machines observées", "settings.noMachines": "Aucune machine mesh pour le moment. Le mode local n’affiche que ce PC.", "settings.openMachineAdmin": "Gérer les machines", "brand.taglineHosted": "pour Codex · centralisé privé", "license.independentHosted": "Dashboard privé et indépendant pour les métadonnées Codex agrégées.",
   },
   en: {
     "quota.currentPace": "Since quota start", "quota.historyPace": "Rolling 30-day average", "quota.currentHint": "Average pace since reset", "quota.historyHint": "Available history: {n} d · estimated credits", "quota.paceUnavailable": "Insufficient data", "quota.historyCaveat": "Average since the first recorded call in the last 30 days; missing periods cannot be identified.",
@@ -173,7 +176,7 @@ const PAGE_I18N = {
     "quota.theoretical": "Theoretical week", "quota.awaitingObservation": "Waiting for the first Codex observation",
     "quota.historyLabel": "Quota history", "quota.previous": "Previous period", "quota.next": "Next period", "quota.period": "Quota period", "quota.current": "Current", "quota.plan": "Plan: {plan}", "quota.planUnknown": "Tier not reported", "quota.plan.free": "Free", "quota.plan.plus": "Plus", "quota.plan.pro": "Pro", "quota.plan.prolite": "Pro (prolite)", "quota.observedAt": "Observed {date}", "quota.estimatedCapacity": "Estimated capacity", "quota.capacityUnavailable": "Not enough usage to calibrate capacity", "quota.capacityMeta": "extrapolated from {n}% observed · {plan}", "quota.historicalForecast": "Completed period: forecasting is available only for the current quota.",
     "quota.forecastEyebrow": "FORECAST", "quota.forecastTitle": "End-of-window projection", "quota.forecastHint": "24h EMA · calibrated to the Codex quota", "quota.forecastAtReset": "Forecast at reset", "quota.emaHour": "EMA average / hour", "quota.emaDay": "EMA average / day", "quota.margin": "{n}% expected headroom", "quota.overrun": "{n}% above the limit", "quota.actual": "Consumed", "quota.projected": "Forecast", "quota.limit": "100% limit", "quota.renew": "Renew", "quota.reset": "Reset", "quota.observed": "Observed", "quota.unavailable": "Forecast unavailable: the weekly quota and its reset date must be reported.", "quota.insufficient": "Not enough observed consumption yet to calibrate the forecast.", "quota.forecastAria": "Observed and projected weekly quota consumption",
-    "settings.source": "Data source", "settings.sourceCopy": "Local reads sessions from this machine. Centralized aggregates nodes on the private network.", "settings.pricingHint": "This estimate reproduces the observed Standard or Fast API rates and does not represent your Codex subscription.", "settings.machines": "Observed machines", "settings.noMachines": "No mesh machines yet. Local mode only shows this PC.", "settings.machineAdmin": "Mesh administration", "settings.machineAdminCopy": "Add or revoke machines allowed to synchronize with this private Site.", "settings.openMachineAdmin": "Manage machines", "brand.taglineHosted": "for Codex · private centralized", "license.independentHosted": "Private independent dashboard for aggregated Codex metadata.",
+    "settings.source": "Data source", "settings.sourceCopy": "Local reads sessions from this machine. Centralized aggregates nodes on the private network.", "settings.pricingHint": "This estimate reproduces the observed Standard or Fast API rates and does not represent your Codex subscription.", "settings.machines": "Observed machines", "settings.noMachines": "No mesh machines yet. Local mode only shows this PC.", "settings.openMachineAdmin": "Manage machines", "brand.taglineHosted": "for Codex · private centralized", "license.independentHosted": "Private independent dashboard for aggregated Codex metadata.",
   },
   de: {
     "overview.recent": "Letzte Konversationen", "overview.viewAll": "Alle anzeigen",
@@ -182,7 +185,7 @@ const PAGE_I18N = {
     "quota.theoretical": "Theoretische Woche", "quota.awaitingObservation": "Warten auf die erste Codex-Beobachtung",
     "quota.historyLabel": "Kontingentverlauf", "quota.previous": "Vorheriger Zeitraum", "quota.next": "Nächster Zeitraum", "quota.period": "Kontingentzeitraum", "quota.current": "Aktuell", "quota.plan": "Abo: {plan}", "quota.planUnknown": "Tarif nicht gemeldet", "quota.plan.free": "Free", "quota.plan.plus": "Plus", "quota.plan.pro": "Pro", "quota.plan.prolite": "Pro (prolite)", "quota.observedAt": "Beobachtet am {date}", "quota.estimatedCapacity": "Geschätzte Kapazität", "quota.capacityUnavailable": "Nicht genug Nutzung zur Kalibrierung", "quota.capacityMeta": "aus {n} % beobachteter Nutzung extrapoliert · {plan}", "quota.historicalForecast": "Abgeschlossener Zeitraum: Prognosen sind nur für das aktuelle Kontingent verfügbar.",
     "quota.forecastEyebrow": "PROGNOSE", "quota.forecastTitle": "Projektion zum Fensterende", "quota.forecastHint": "24-h-EMA · am Codex-Kontingent kalibriert", "quota.forecastAtReset": "Prognose beim Reset", "quota.emaHour": "EMA-Mittel / Stunde", "quota.emaDay": "EMA-Mittel / Tag", "quota.margin": "{n} % erwartete Reserve", "quota.overrun": "{n} % über dem Limit", "quota.actual": "Verbraucht", "quota.projected": "Prognose", "quota.limit": "100-%-Limit", "quota.renew": "Beginn", "quota.reset": "Reset", "quota.observed": "Beobachtet", "quota.unavailable": "Prognose nicht verfügbar: Wochenkontingent und Reset-Datum müssen gemeldet sein.", "quota.insufficient": "Noch nicht genug Verbrauchsdaten zur Kalibrierung der Prognose.", "quota.forecastAria": "Beobachteter und prognostizierter Verbrauch des Wochenkontingents",
-    "settings.source": "Datenquelle", "settings.sourceCopy": "Lokal liest Sitzungen dieser Maschine. Zentral aggregiert Knoten im privaten Netzwerk.", "settings.pricingHint": "Diese Schätzung bildet die beobachteten Standard- oder Fast-API-Tarife ab und entspricht nicht Ihrem Codex-Abo.", "settings.machines": "Beobachtete Geräte", "settings.noMachines": "Noch keine Mesh-Geräte. Der lokale Modus zeigt nur diesen PC.", "settings.machineAdmin": "Mesh-Verwaltung", "settings.machineAdminCopy": "Fügen Sie Computer hinzu oder widerrufen Sie deren Zugriff auf diese private Site.", "settings.openMachineAdmin": "Computer verwalten", "brand.taglineHosted": "für Codex · privat zentralisiert", "license.independentHosted": "Privates unabhängiges Dashboard für aggregierte Codex-Metadaten.",
+    "settings.source": "Datenquelle", "settings.sourceCopy": "Lokal liest Sitzungen dieser Maschine. Zentral aggregiert Knoten im privaten Netzwerk.", "settings.pricingHint": "Diese Schätzung bildet die beobachteten Standard- oder Fast-API-Tarife ab und entspricht nicht Ihrem Codex-Abo.", "settings.machines": "Beobachtete Geräte", "settings.noMachines": "Noch keine Mesh-Geräte. Der lokale Modus zeigt nur diesen PC.", "settings.openMachineAdmin": "Computer verwalten", "brand.taglineHosted": "für Codex · privat zentralisiert", "license.independentHosted": "Privates unabhängiges Dashboard für aggregierte Codex-Metadaten.",
   },
   es: {
     "overview.recent": "Conversaciones recientes", "overview.viewAll": "Ver todo",
@@ -274,6 +277,7 @@ for (const [language, messages] of Object.entries(PWA_I18N)) Object.assign(I18N[
 
 for (const [language, messages] of Object.entries(THEME_I18N)) Object.assign(I18N[language], messages);
 for (const [language, messages] of Object.entries(TIME_FORMAT_I18N)) Object.assign(I18N[language], messages);
+for (const [language, messages] of Object.entries(SETTINGS_LAYOUT_I18N)) Object.assign(I18N[language], messages);
 for (const [language, messages] of Object.entries(MIGRATION_I18N)) Object.assign(I18N[language], messages);
 
 for (const [language, messages] of Object.entries(GROUP_I18N)) Object.assign(I18N[language], messages);
@@ -480,16 +484,27 @@ const formatDate = (value) => new Intl.DateTimeFormat(locale(), clockOptions({ d
 const PWA_INSTALL_TOAST_DISMISSED_KEY = "codex-usage-pwa-install-toast-dismissed-v1";
 const PWA_INSTALLED_KEY = "codex-usage-pwa-installed";
 
-function loadMiniQuotaVisibility() {
+function loadQuotaVisibility(key) {
   try {
-    const stored = JSON.parse(localStorage.getItem(MINI_QUOTA_VISIBILITY_KEY));
-    const fiveHour = stored?.fiveHour !== false;
-    const weekly = stored?.weekly !== false;
-    return fiveHour || weekly ? { fiveHour, weekly } : { fiveHour: true, weekly: false };
+    const stored = JSON.parse(localStorage.getItem(key));
+    return { fiveHour: stored?.fiveHour !== false, weekly: stored?.weekly !== false };
   } catch { return { fiveHour: true, weekly: true }; }
 }
 
-const miniQuotaVisibility = loadMiniQuotaVisibility();
+const dashboardQuotaVisibility = loadQuotaVisibility(DASHBOARD_QUOTA_VISIBILITY_KEY);
+const miniQuotaVisibility = loadQuotaVisibility(MINI_QUOTA_VISIBILITY_KEY);
+if (!miniQuotaVisibility.fiveHour && !miniQuotaVisibility.weekly) miniQuotaVisibility.fiveHour = true;
+
+function syncDashboardQuotaVisibilityUi() {
+  for (const input of $$("[data-dashboard-quota-setting]")) {
+    input.checked = dashboardQuotaVisibility[input.dataset.dashboardQuotaSetting];
+  }
+  for (const element of $$("[data-dashboard-quota]")) {
+    element.hidden = !dashboardQuotaVisibility[element.dataset.dashboardQuota];
+  }
+  const anyVisible = dashboardQuotaVisibility.fiveHour || dashboardQuotaVisibility.weekly;
+  for (const link of $$("[data-dashboard-quota-link]")) link.hidden = anyVisible;
+}
 
 function saveMiniQuotaVisibility() {
   try { localStorage.setItem(MINI_QUOTA_VISIBILITY_KEY, JSON.stringify(miniQuotaVisibility)); }
@@ -554,6 +569,7 @@ function dismissPwaInstallToast() {
 async function requestPwaInstall() {
   const prompt = pwaInstallState.prompt;
   if (!prompt) {
+    selectSettingsTab($("#settingsInterfaceTab"));
     showPage("settings");
     setTimeout(() => {
       $("#pwaInstallCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -645,10 +661,10 @@ function currentProjectQuota() {
 function projectQuotaMarkup(quota, key, showReadings = false) {
   const reading = Date.parse(quota?.resetsAt) > Date.now() ? quota.projects?.[key] : null;
   if (!reading) return showReadings ? `<span class="project-allocation project-subscription">${escapeHtml(t("projects.quotaUnavailable"))}</span>` : "";
-  const delta = new Intl.NumberFormat(locale(), {maximumFractionDigits:4}).format(reading.delta);
+  const attributed = Number.isFinite(reading.attributedPercent);
+  if (!attributed && !reading.belowResolution) return "";
   const label = reading.belowResolution ? t("projects.quotaBelowResolution")
-    : Number.isFinite(reading.attributedPercent) ? t("projects.quotaAttributed", { n:delta })
-    : t("projects.quotaAccountChange", { n:delta });
+    : t("projects.quotaAttributed", { n: new Intl.NumberFormat(locale(), {maximumFractionDigits:4}).format(reading.attributedPercent) });
   const formatPercent = n => new Intl.NumberFormat(locale(), {style:"percent", maximumFractionDigits:4}).format(n / 100);
   const range = t("projects.quotaReadings", { before:formatPercent(reading.beforePercent), after:formatPercent(reading.afterPercent), start:formatDate(new Date(reading.beforeAt)), end:formatDate(new Date(reading.afterAt)) });
   const cost = projectSubscriptionCost(reading, state.subscriptionAmounts[quota.plan]);
@@ -656,7 +672,7 @@ function projectQuotaMarkup(quota, key, showReadings = false) {
     ? t(reading.belowResolution ? "projects.subscriptionThreshold" : "projects.subscriptionProrated", {
       amount:new Intl.NumberFormat(locale(), {style:"currency", currency:"USD"}).format(cost),
     }) : "";
-  const scope = Number.isFinite(reading.attributedPercent) ? t("projects.quotaAttributionScope") : "";
+  const scope = attributed ? t("projects.quotaAttributionScope") : "";
   const details = showReadings ? `<span class="project-subscription">${escapeHtml([range, scope].filter(Boolean).join(" · "))}</span>` : "";
   return `<span class="project-allocation" title="${escapeHtml([range, scope].filter(Boolean).join(" · "))}"><span class="project-weekly">${escapeHtml(label)}</span>${allocation ? `<span class="project-subscription">${escapeHtml(allocation)}</span>` : ""}${details}</span>`;
 }
@@ -1070,8 +1086,6 @@ function renderQuotaNav() {
   const resetText = resetAt ? resetAt.toLocaleString(locale(), clockOptions({ dateStyle: "medium", timeStyle: "short" })) : "";
   const countdownText = resetAt ? formatQuotaCountdown(resetAt) : "";
   $$("[data-quota-nav-remaining]").forEach((element) => { element.textContent = remainingText; });
-  $$("[data-quota-nav-reset]").forEach((element) => { element.textContent = resetText; });
-  $$("[data-quota-nav-countdown]").forEach((element) => { element.textContent = countdownText; });
   $$("[data-weekly-header-remaining]").forEach((element) => { element.textContent = remainingText; });
   $$("[data-weekly-header-reset]").forEach((element) => { element.textContent = resetText || "—"; });
   $$("[data-weekly-header-countdown]").forEach((element) => { element.textContent = countdownText || "—"; });
@@ -1093,10 +1107,9 @@ function renderQuotaNav() {
   $$('[data-header-quota="five-hour"]').forEach((link) => { link.setAttribute("aria-label", fiveHourAria.join(", ")); });
   $$('[data-nav-section="quota"]').forEach((link) => {
     const parts = [t("nav.quota")];
-    if (weeklyQuota) parts.push(remainingText);
-    if (resetText) parts.push(resetText);
-    if (countdownText) parts.push(countdownText);
-    link.setAttribute("aria-label", [...parts, ...fiveHourAria].join(", "));
+    if (dashboardQuotaVisibility.weekly && weeklyQuota) parts.push(remainingText, ...[resetText, countdownText].filter(Boolean));
+    if (dashboardQuotaVisibility.fiveHour) parts.push(...fiveHourAria);
+    link.setAttribute("aria-label", parts.join(", "));
   });
   state.renderedQuotaReset = weeklyQuota?.resetsAt || null;
 }
@@ -1528,10 +1541,10 @@ function renderSettingsNodes() {
   const nodes = (state.data?.nodes || []).filter((node) => !node.revokedAt);
   const target = $("#settingsNodes");
   if (!nodes.length) {
-    target.innerHTML = `<p class="kpi-meta">${t("settings.noMachines")}</p>`;
+    target.innerHTML = `<p class="dialog-copy">${escapeHtml(t("settings.noMachines"))}</p>`;
     return;
   }
-  target.innerHTML = `<div class="node-list">${nodes.map((node) => `<article class="node-row"><span class="node-pill">${escapeHtml(node.alias)}</span></article>`).join("")}</div>`;
+  target.innerHTML = `<ul class="node-list" role="list">${nodes.map((node) => `<li class="node-pill">${escapeHtml(node.alias)}</li>`).join("")}</ul>`;
 }
 
 function bucketsFor(calls, period = state.period, now = new Date(), range = null) {
@@ -2567,6 +2580,16 @@ $("#timeFormatSelect")?.addEventListener("change", (event) => {
   catch { /* The selection remains active for this tab. */ }
   render();
 });
+for (const input of $$("[data-dashboard-quota-setting]")) {
+  input.addEventListener("change", () => {
+    dashboardQuotaVisibility[input.dataset.dashboardQuotaSetting] = input.checked;
+    try { localStorage.setItem(DASHBOARD_QUOTA_VISIBILITY_KEY, JSON.stringify(dashboardQuotaVisibility)); }
+    catch { /* The choices remain active for this tab. */ }
+    syncDashboardQuotaVisibilityUi();
+    renderQuotaNav();
+  });
+}
+syncDashboardQuotaVisibilityUi();
 for (const [selector, key] of [["#miniQuotaFiveHour", "fiveHour"], ["#miniQuotaWeekly", "weekly"]]) {
   $(selector)?.addEventListener("change", (event) => {
     const otherKey = key === "fiveHour" ? "weekly" : "fiveHour";
@@ -2609,6 +2632,45 @@ $("#quotaNext").addEventListener("click", () => {
   const index = periods.findIndex((period) => period.resetsAt === selectedQuota()?.resetsAt);
   if (index > 0) { state.selectedQuotaReset = periods[index - 1].resetsAt; render(); void loadData(false, true); }
 });
+
+function selectSettingsTab(selected, remember = true) {
+  for (const tab of $$(".settings-tabs [role=tab]")) {
+    const active = tab === selected;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+  }
+  if (remember) {
+    try { localStorage.setItem(SETTINGS_TAB_KEY, selected.id); }
+    catch { /* The tab remains selected for this visit. */ }
+  }
+}
+
+function initializeSettingsTabs() {
+  const tabs = $$(".settings-tabs [role=tab]");
+  if (!tabs.length) return;
+  let saved;
+  try { saved = localStorage.getItem(SETTINGS_TAB_KEY); }
+  catch { /* The first tab is the default. */ }
+  selectSettingsTab(tabs.find((tab) => tab.id === saved) || tabs[0], false);
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectSettingsTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      let next;
+      switch (event.key) {
+        case "ArrowLeft": next = tabs.at(index - 1); break;
+        case "ArrowRight": next = tabs[(index + 1) % tabs.length]; break;
+        case "Home": next = tabs[0]; break;
+        case "End": next = tabs.at(-1); break;
+        default: return;
+      }
+      event.preventDefault();
+      selectSettingsTab(next);
+      next.focus();
+    });
+  });
+}
 
 function setActiveNav(section) {
   $$("[data-nav-section]").forEach((item) => {
@@ -2687,6 +2749,7 @@ async function loadRuntimeCapabilities() {
 
 async function initializeDashboard() {
   await loadRuntimeCapabilities();
+  mountNotifications(state, runtimeCapabilities, t);
   applyTranslations();
   syncCustomRangeControls();
   if (location.hash.replace(/^#/, "") !== state.view) history.replaceState(null, "", `#${state.view}`);
@@ -2696,6 +2759,7 @@ async function initializeDashboard() {
   if (runtimeCapabilities.runtime !== "hosted") maybeOpenAnnualRecap();
 }
 
+initializeSettingsTabs();
 initializePwa();
 void initializeDashboard();
 

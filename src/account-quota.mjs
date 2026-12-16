@@ -19,6 +19,8 @@ function resetDeadlines(credits, observedAt) {
     const expiresAt = new Date(milliseconds).toISOString();
     grouped.set(expiresAt, (grouped.get(expiresAt) || 0) + 1);
   }
+  // Incomplete credit metadata cannot establish that a previous reset was used.
+  if ([...grouped.values()].reduce((sum, n) => sum + n, 0) !== credits.availableCount) return null;
   return [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([expiresAt, count]) => ({ expiresAt, count }));
 }
 
@@ -106,9 +108,9 @@ export function applyAccountQuotas(data, account, previousData = null) {
   }
   if (!live) {
     // A failed/unsupported read must not present an old credit count as current.
-    const observedAt = new Date().toISOString();
+    const observedAt = account?.fiveHourQuota?.resetDeadlinesObservedAt || new Date().toISOString();
     const clear = (quota) => quota ? { ...quota, resetsAvailable: null, resetDeadlines: null, resetDeadlinesObservedAt: observedAt } : quota;
-    return { ...data, weeklyQuota: clear(data.weeklyQuota), fiveHourQuota: clear(data.fiveHourQuota),
+    return { ...data, weeklyQuota: clear(data.weeklyQuota), fiveHourQuota: account?.fiveHourQuota || clear(data.fiveHourQuota),
       weeklyQuotaHistory: data.weeklyQuotaHistory?.map((q, index) => index === 0 ? clear(q) : q) };
   }
   const weeklyQuotaHistory = mergeWeeklyQuotaObservations([...(data.weeklyQuotaHistory || []), live]);

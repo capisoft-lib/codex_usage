@@ -134,3 +134,10 @@ export const dailyRollups = sqliteTable('usage_daily_rollups', {
   primaryKey({ columns: [table.nodeId, table.sessionId, table.dayMs, table.kind, table.ordinal] }),
   foreignKey({ columns: [table.nodeId, table.sessionId, table.dayMs], foreignColumns: [rollupDays.nodeId, rollupDays.sessionId, rollupDays.dayMs] }).onDelete('cascade'),
 ]);
+
+export const notificationStates = sqliteTable("dashboard_notifications", {
+  ownerId: text("owner_id").primaryKey(),
+  revision: integer("revision").notNull(),
+  enabled: integer("enabled").notNull(),
+  stateJson: text("state_json").notNull(),
+});

@@ -1,5 +1,11 @@
 # Deploy the public Mesh ingress
 
+## Hosted Web Push
+
+The optional one-minute cron in the example calls only the private Site’s notification checker. Enable it after deploying the Site migration and configuring its secret `NOTIFY_SCHEDULER_DIGEST` with the lowercase SHA-256 hex of the UTF-8 string `mesh-scheduler-v1:` followed by the current Site service token (no spaces or newline). Compute this privately and renew the digest when rotating the token. Never expose the token or digest in browser code or version control. The public ingress does not forward the tick route. If you do not use hosted reminders, omit the cron trigger.
+
+## Machine routes
+
 The public Mesh ingress lets non-interactive reporting machines reach a private OpenAI Sites hub without receiving the Site's shared bypass credential. It is a stateless, allowlisted reverse proxy under `mesh-ingress/`.
 
 ## Security boundary

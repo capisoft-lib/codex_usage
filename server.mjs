@@ -1,3 +1,6 @@
+import { allowedOrigin, notificationService } from "./src/notification-service.mjs";
+import { delivery } from "./src/notification-delivery.mjs";
+import { randomUUID } from "node:crypto";
 import { miniPreferences } from "./src/desktop-options.mjs";
 import { PRICING_CATALOG_VERSION } from "./public/pricing-catalog.js";
 import { createPageData, pageMetadata } from "./public/page-data.js";
@@ -39,6 +42,43 @@ if (!["local", "hub"].includes(dashboardMode)) throw new Error("DASHBOARD_MODE d
 const meshHub = dashboardMode === "hub" ? new MeshHubStore({ storePath: meshHubPath, databasePath: process.env.MESH_DATABASE_PATH || undefined }) : null;
 if (meshHub) await meshHub.load();
 const usageCollector = dashboardMode === "local" ? await createUsageCollector({ root }) : null;
+
+const desktopNotifications = process.env.CODEX_DESKTOP_NOTIFICATIONS === "1" && process.connected;
+function sendDesktop(payload) {
+  return new Promise(resolve => {
+    const id = randomUUID();
+    const finish = ok => { clearTimeout(timer); process.off("message", received); resolve(ok); };
+    const received = msg => { if (msg?.type === "notification-result" && msg.id === id) finish(msg.ok); };
+    const timer = setTimeout(() => finish(false), 6000);
+    process.on("message", received);
+    process.send({ type: "notify", id, payload }, error => { if (error) finish(false); });
+  });
+}
+const notificationRoot = path.dirname(meshHub ? meshHubPath : process.env.SNAPSHOT_PATH || path.join(root, ".cache", "usage-snapshot.json"));
+// A signed remote Mesh read includes session data. Keep only the two quota
+// records between collector refreshes and avoid re-reading the full hub on each tick.
+let remoteQuotas;
+async function notificationData(source) {
+  if (meshHub) return meshHub.metadata();
+  if (source === "local") return usageCollector.store.getUsage();
+  if (!remoteQuotas || Date.now() - remoteQuotas.at >= 60000) {
+    const { weeklyQuota, fiveHourQuota } = await usageCollector.centralizedUsage();
+    remoteQuotas = { weeklyQuota, fiveHourQuota, at: Date.now() };
+  }
+  return remoteQuotas;
+}
+const notifications = await notificationService({
+  file: process.env.NOTIFY_STATE_PATH || path.join(notificationRoot, meshHub ? "mesh-notifications.json" : "notifications.json"),
+  sources: meshHub ? ["centralized"] : usageCollector.capabilities().sources,
+  getData: notificationData,
+  transport: delivery({ desktop: desktopNotifications ? sendDesktop : null }),
+}).catch(() => { console.error("Cannot load notification state. Alerts disabled."); return null; });
+let notificationTimer;
+async function monitorNotifications() {
+  try { await notifications.tick(); }
+  catch { console.warn("Could not update quota notifications."); }
+  if (server.listening) notificationTimer = setTimeout(monitorNotifications, 15000);
+}
 
 function securityHeaders(contentType) {
   return {
@@ -117,6 +157,20 @@ function errorHeading(message) {
 }
 
 async function routeApi(request, response, url) {
+  if (url.pathname === "/api/notifications") {
+    if (!notifications || !allowedOrigin(request, process.env.NOTIFY_ORIGIN)) {
+      sendJson(response, 403, { error: "Notifications unavailable." });
+      return true;
+    }
+    try {
+      if (!["GET", "POST"].includes(request.method)) throw new Error();
+      const input = request.method === "POST" ? await readJsonBody(request) : null;
+      sendJson(response, 200, await notifications.request(input));
+    } catch (error) {
+      sendJson(response, error.status || 400, { error: "Notification request failed." });
+    }
+    return true;
+  }
   if (url.pathname === "/api/desktop/mini" && request.method === "POST") {
     const remoteAddress = request.socket.remoteAddress || "";
     const localRequest = remoteAddress === "127.0.0.1" || remoteAddress === "::1" || remoteAddress === "::ffff:127.0.0.1";
@@ -137,7 +191,7 @@ async function routeApi(request, response, url) {
     const capabilities = dashboardMode === "hub"
       ? createDashboardCapabilities({ runtime: "hub", sources: ["centralized"], defaultSource: "centralized", canRefresh: false })
       : usageCollector.capabilities();
-    sendJson(response, 200, { ...capabilities, desktopHelper: process.env.CODEX_DESKTOP_HELPER === "1" && Boolean(process.connected) });
+    sendJson(response, 200, { ...capabilities, notifications: Boolean(notifications), desktopHelper: process.env.CODEX_DESKTOP_HELPER === "1" && Boolean(process.connected) });
     return true;
   }
   if (url.pathname === "/api/page" && request.method === "GET") {
@@ -326,15 +380,17 @@ server.once("error", (error) => {
 
 server.listen(port, host, () => {
   usageCollector?.start();
+  if (notifications) void monitorNotifications();
   console.log(cliText("dashboardReady", dashboardUrl));
   if (dashboardMode === "hub") console.log(cliText("meshHub"));
   else console.log(usageCollector.meshAgent ? cliText("meshEnabled") : cliText("localOnly"));
 });
 
 function shutdown() {
+  clearTimeout(notificationTimer);
   usageCollector?.stop();
   server.close(async () => {
-    try { await usageCollector?.close(); meshHub?.close(); process.exit(0); }
+    try { await notifications?.idle(); await usageCollector?.close(); meshHub?.close(); process.exit(0); }
     catch (error) { console.error(error.message); process.exit(1); }
   });
 }

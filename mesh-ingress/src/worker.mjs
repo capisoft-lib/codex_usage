@@ -153,7 +153,25 @@ export async function handleMeshIngress(request, env, fetchImpl = fetch, logger 
   });
 }
 
+// This trigger is never routed through the public HTTP allowlist.
+export async function checkNotifications(env, fetchImpl = fetch) {
+  const configured = environment(env);
+  if (!configured) throw new Error("Missing scheduler bindings");
+  const input = new TextEncoder().encode("mesh-scheduler-v1:" + configured.token);
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", input));
+  const digest = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  const response = await fetchImpl(new URL("/api/notifications/tick", configured.origin), {
+    method: "POST", redirect: "manual", headers: {
+      "oai-sites-authorization": "Bearer " + configured.token, "x-mesh-schedule": digest,
+    },
+  });
+  if (!response.ok || !(await response.json()).ok) throw new Error("Notification check failed: HTTP " + response.status);
+}
+
 export default {
+  async scheduled(_event, env) {
+    await checkNotifications(env);
+  },
   fetch(request, env) {
     return handleMeshIngress(request, env);
   },
