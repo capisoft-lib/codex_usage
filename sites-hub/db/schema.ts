@@ -121,6 +121,7 @@ export const recapRollups = sqliteTable("usage_recap_rollups", {
 export const rollupDays = sqliteTable('usage_rollup_days', {
   nodeId: text('node_id').notNull(), sessionId: text('session_id').notNull(), dayMs: real('day_ms').notNull(),
   dirty: integer('dirty').notNull().default(1), signature: text('signature').notNull().default(''),
+  projectUsage: text('project_usage'),
 }, table => [
   primaryKey({ columns: [table.nodeId, table.sessionId, table.dayMs] }),
   foreignKey({ columns: [table.nodeId, table.sessionId], foreignColumns: [sessions.nodeId, sessions.sessionId] }).onDelete('cascade'),

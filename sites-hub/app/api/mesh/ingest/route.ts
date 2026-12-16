@@ -1,3 +1,5 @@
+import { waitUntil } from 'cloudflare:workers';
+import { refreshProjectBacklog } from '../../../../../src/storage/project-rollups.mjs';
 import { storageErrorResponse, temporaryStorageError } from '../../../../lib/storage-health.mjs';
 import { db } from "../../../../lib/db";
 import { json, MeshRequestError, readJsonBody, validatePayload, verifyEnvelope, type SyncEnvelope } from "../../../../lib/mesh";
@@ -24,6 +26,7 @@ export async function POST(request: Request) {
     }
     const results = await database.batch(statements);
     if (!results[0].meta.changes) return json({ error: "Séquence déjà traitée." }, 409);
+    waitUntil(refreshProjectBacklog(database, {node:envelope.nodeId}, 1));
     return json({ accepted: true, sequence: envelope.sequence });
   } catch (error) {
     if (temporaryStorageError(error)) return storageErrorResponse(error,'/api/mesh/ingest');

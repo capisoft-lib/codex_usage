@@ -1,3 +1,5 @@
+import { waitUntil } from 'cloudflare:workers';
+import { projectSubscriptionStatement, applyProjectSubscription, projectListStatement, applyProjectList, projectListQuery, readProjectList, readProjectSubscription, refreshProjectBacklog } from '../../../../src/storage/project-rollups.mjs';
 import { storageErrorResponse } from '../../../lib/storage-health.mjs';
 import { readSessionSlices, readFilters, StorageMigrationPending } from '../../../lib/session-reader';
 import { requireViewer } from '../../../lib/auth';
@@ -47,9 +49,32 @@ export async function GET(request: Request) {
     }
     const needsSubscription = subscriptionCostsRequested(parsed);
     const projectView = ['overview','projects'].includes(parsed?.view);
-    const quotaHistory = projectView || needsSubscription;
+    const quotaHistory = (projectView && parsed.includeProjectQuota !== false) || needsSubscription;
     const fullHistory = quotaHistory && (parsed.start == null || Date.parse(parsed.start) === 0);
-    const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, quotaHistory, quotaHistory);
+    // The initial list, its revision and the legacy probe share one D1 snapshot.
+    // Conditional refreshes still check their ETag before reading the list.
+    let projectSnapshot = null;
+    const listOnly = parsed?.projectSubscription === 'omit' && parsed.includeProjectQuota === false;
+    const costOnly = parsed?.projectSubscription === 'only' && !fullHistory;
+    if (parsed?.view === 'projects' && (listOnly || costOnly) && !request.headers.has('if-none-match')) {
+      // For a bounded period, the calendar needs only the requested dates and
+      // timezone. Actual plan names come from the same snapshot as the usage.
+      let preliminary;
+      try { preliminary = createPageData({}, parsed, now); } catch { return json({error:'Filtres invalides.'},400); }
+      const q = preliminary.query;
+      if (projectListQuery(q) && (listOnly || preliminary.subscriptionActivity)) {
+        const started = performance.now();
+        const database = db();
+        const query = quotaMetadataQuery(database,owner,false,quotaHistory,quotaHistory);
+        const statement = listOnly ? projectListStatement(database,owner,q)
+          : projectSubscriptionStatement(database,owner,q,preliminary.subscriptionActivity);
+        const legacy = database.prepare(`SELECT 1 FROM mesh_sessions s JOIN mesh_nodes n ON n.id=s.node_id
+          WHERE s.relational_version=0 AND n.owner_id=? AND n.revoked_at IS NULL LIMIT 1`).bind(owner);
+        const [pending, rows, ...meta] = await database.batch([legacy, statement, ...query.statements]);
+        if (!pending.results.length) projectSnapshot = {started,rows:rows.results,metadata:await query.finish(meta)};
+      }
+    }
+    const metadata = projectSnapshot?.metadata ?? recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || fullHistory, quotaHistory, quotaHistory);
     let builder;
     try { builder = createPageData(metadata, raw, now); } catch { return json({error:'Filtres invalides.'},400); }
     if (builder.query.view === 'project-groups') {
@@ -70,7 +95,8 @@ export async function GET(request: Request) {
     const headers: Record<string, string> = {ETag:etag, 'Cache-Control':'private, no-cache', Vary:'Cookie, OAI-Authenticated-User-Id'};
     if (recapTiming) headers['Server-Timing'] = recapTiming;
     const unchanged = matchesQuotaEtag(request.headers.get('if-none-match'),etag);
-    if (q.projectSubscription !== 'only' && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+    const list = projectListQuery(q);
+    if (!list && q.projectSubscription !== 'only' && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
       await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
     }
     if (unchanged) return new Response(null,{status:304,headers});
@@ -80,14 +106,24 @@ export async function GET(request: Request) {
     }
     const nodes = new Map(metadata.nodes.filter(n=>!n.revokedAt).map(n=>[n.id,n]));
     if(q.view !== 'settings') {
-      if (q.projectSubscription !== 'only') await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{
+      if (list && q.projectSubscription !== 'only') {
+        const started = projectSnapshot?.started ?? performance.now();
+        const pending = projectSnapshot ? applyProjectList(builder,projectSnapshot.rows) : await readProjectList(db(),owner,builder);
+        headers['Server-Timing'] = `project-days;dur=${Math.round(performance.now()-started)};desc="${pending ? 'backfill' : 'ready'}"`;
+        if (pending) waitUntil(refreshProjectBacklog(db(), {owner}));
+      } else if (q.projectSubscription !== 'only') await readSessionSlices(db(),owner,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,q.id || null,(row: {node_id:string;session_id:string;snapshot_json:string})=>{
         builder.add({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id,nodeAlias:nodes.get(row.node_id)?.alias});
       },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),recap:q.view === 'statistics',includeTurns:!q.pricingCompact && q.view !== 'statistics',buckets:q.buckets,prepareCache:false});
       if (builder.weekly) await readSessionSlices(db(),owner,new Date(builder.weekly.scanFrom).toISOString(),new Date(builder.weekly.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
         builder.addWeekly({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
       },false,{aggregate:true,callTimes:true,prepareCache:false});
       const activity = builder.subscriptionActivity;
-      if (activity) await readSessionSlices(db(),owner,new Date(activity.scanFrom).toISOString(),new Date(activity.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
+      if (activity && projectView) {
+        const started = projectSnapshot?.started ?? performance.now();
+        if (projectSnapshot) applyProjectSubscription(builder,projectSnapshot.rows);
+        else await readProjectSubscription(db(),owner,builder);
+        headers['Server-Timing'] = [headers['Server-Timing'], `subscription-days;dur=${Math.round(performance.now()-started)}`].filter(Boolean).join(', ');
+      } else if (activity) await readSessionSlices(db(),owner,new Date(activity.scanFrom).toISOString(),new Date(activity.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
         builder.addSubscription({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
       },false,{subscriptionBoundaries:activity.boundaries,prepareCache:false});
       if(q.view === 'conversations') {
@@ -97,7 +133,7 @@ export async function GET(request: Request) {
       // Ingestion and quota updates can advance the revision during a long
       // history read. The completed summaries remain useful, but must never
       // be cached as an exact representation of the starting revision.
-      if((await quotaMetadataForOwner(owner, false, quotaHistory, quotaHistory)).revision !== metadata.revision) {
+      if(!projectSnapshot && (await quotaMetadataForOwner(owner, false, quotaHistory, quotaHistory)).revision !== metadata.revision) {
         return Response.json(builder.finish(), {headers: {'Cache-Control':'private, no-store', Vary:headers.Vary}});
       }
     }

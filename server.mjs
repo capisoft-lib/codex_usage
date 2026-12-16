@@ -16,6 +16,7 @@ import { MeshHubStore } from "./src/mesh-hub-store.mjs";
 import { serializePublicUsage, toPublicUsage } from "./src/public-usage.mjs";
 import { createUsageCollector } from "./src/usage-collector.mjs";
 import { cliText } from "./src/cli-locale.mjs";
+import { projectListQuery, readProjectList, readProjectSubscription } from './src/storage/project-rollups.mjs';
 import { readSessionSlices, readQuotaCalls, readQuotaCalibration, readQuotaSamples, readFilters } from './src/storage/relational-reader.mjs';
 import { LOCAL_OWNER } from './src/storage/local-repository.mjs';
 
@@ -218,14 +219,16 @@ async function routeApi(request, response, url) {
     response.setHeader("ETag", etag);
     response.setHeader("Cache-Control", "private, no-cache");
     const unchanged = matchesQuotaEtag(request.headers["if-none-match"], etag);
-    if (database && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
+    const list = projectListQuery(q);
+    if (database && !list && (!['settings','detail','pricing','statistics'].includes(q.view) || (q.pricingCompact && !unchanged)) && q.end-q.start >= 86400000) {
       await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,null,()=>{},false,{aggregate:true,prepareOnly:true});
     }
     if (unchanged) { send(response, 304, ""); return true; }
     if (builder.query.view !== "settings") {
       if (database) {
         const nodes = new Map((data.nodes || []).map(node => [node.id,node]));
-        await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,meshHub?q.id:null,row => {
+        if (list) await readProjectList(database,LOCAL_OWNER,builder);
+        else await readSessionSlices(database,LOCAL_OWNER,Number.isFinite(q.start)?new Date(q.start).toISOString():'0001-01-01',Number.isFinite(q.end)?new Date(q.end).toISOString():'9999-12-31',false,meshHub?q.id:null,row => {
           let session = JSON.parse(row.snapshot_json);
           if(meshHub) session = {...session,id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id,nodeAlias:nodes.get(row.node_id)?.alias};
           builder.add({...toPublicUsage({sessions:[session]}).sessions[0],calls:session.calls,turns:session.turns});
@@ -240,7 +243,8 @@ async function routeApi(request, response, url) {
           builder.addWeekly({...toPublicUsage({sessions:[session]}).sessions[0], _callTimes:session._callTimes});
         },false,{aggregate:true,callTimes:true,prepareCache:false});
         const activity = builder.subscriptionActivity;
-        if (activity) await readSessionSlices(database,LOCAL_OWNER,new Date(activity.scanFrom).toISOString(),new Date(activity.scanTo).toISOString(),false,null,row => {
+        if (activity && ['projects','overview'].includes(q.view)) await readProjectSubscription(database,LOCAL_OWNER,builder);
+        else if (activity) await readSessionSlices(database,LOCAL_OWNER,new Date(activity.scanFrom).toISOString(),new Date(activity.scanTo).toISOString(),false,null,row => {
           let session = JSON.parse(row.snapshot_json);
           if(meshHub) session = {...session,id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id};
           builder.addSubscription({...toPublicUsage({sessions:[session]}).sessions[0], _subscriptionTokens:session._subscriptionTokens});

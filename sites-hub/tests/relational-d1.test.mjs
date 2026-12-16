@@ -4,6 +4,8 @@ import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readSessionSlices, readQuotaCalls, readQuotaCalibration, readQuotaSamples } from "../../src/storage/relational-reader.mjs";
 import { readRecapRollups } from "../lib/annual-recap-rollups.mjs";
+import { createPageData } from '../../public/page-data.js';
+import { refreshProjectDays, readProjectList, readProjectSubscription } from '../../src/storage/project-rollups.mjs';
 import { createAnnualRecap } from "../../public/annual-recap-data.js";
 
 test("real workerd D1 supports relational migrations, atomic ingest and grouped reads", async () => {
@@ -63,6 +65,19 @@ test("real workerd D1 supports relational migrations, atomic ingest and grouped 
       (await db.prepare("SELECT COUNT(*) n FROM usage_calls").first()).n,
       1000,
     );
+    const projects = async pending => {
+      const builder = createPageData({}, {view:'projects',start:'2026-01-01',billingTimeZone:'Europe/Paris'}, new Date('2026-12-01'));
+      assert.equal(await readProjectList(db,'owner',builder),pending);
+      await readProjectSubscription(db,'owner',builder);
+      const page = builder.finish().pageData;
+      assert.equal(page.subscription.projects['no-project'].shares.unknown,1);
+      assert.equal(page.totals.count,session.calls.length);
+      assert.equal(page.matched,1);
+    };
+    await projects(true);
+    assert.equal((await refreshProjectDays(db,{node:'n'}).run()).meta.changes,1);
+    assert.equal((await refreshProjectDays(db,{owner:'owner'}).run()).meta.changes,0);
+    await projects(false);
     const rows = [];
     await readSessionSlices(
       db,
@@ -80,6 +95,9 @@ test("real workerd D1 supports relational migrations, atomic ingest and grouped 
     assert.equal(rows[0].calls[0]._count, 1000);
     session.calls.push({ ...call, timestamp: "2026-09-10T01:00:00Z" });
     const update = await insert().run();
+    await projects(true);
+    assert.equal((await refreshProjectDays(db,{owner:'owner'}).run()).meta.changes,1);
+    await projects(false);
     // An appended event must not rewrite the 1000 unchanged relational rows.
     assert.ok(update.meta.rows_written < 50, JSON.stringify(update.meta));
     assert.equal(

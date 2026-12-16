@@ -2335,7 +2335,11 @@ async function loadData(force = false, silent = false) {
         const data = await requestAnnualPage(source, query, { force, reuse: missingPage && !force });
         if (!controller.signal.aborted) applyUsageData(data);
       } else {
-        const result = await fetchPage(source, query, pageCache.get(key), force, controller.signal);
+        const loading = fetchPage(source, query, pageCache.get(key), force, controller.signal);
+        // Keep the list independent of pricing, but overlap both network trips.
+        const parallelCosts = page.view === "projects" && page.projectSubscription === "omit" && !page.project;
+        if (parallelCosts) void loadDeferredProjectCost(source, page, force);
+        const result = await loading;
         const { data } = result;
         if (controller.signal.aborted) return;
         data.requestKey = key;
@@ -2343,7 +2347,7 @@ async function loadData(force = false, silent = false) {
         if (data.pageData?.view === "conversations") { state.page = data.pageData.page; data.requestKey = pageRequestKey(); }
         cachePage(key, result);
         applyUsageData(data);
-        void loadDeferredProjectCost(source, page, force);
+        if (!parallelCosts) void loadDeferredProjectCost(source, page, force);
       }
       if (force && !controller.signal.aborted) toast(t(source === "centralized" ? "refresh.doneCentralized" : "refresh.done"));
     } catch (error) {
@@ -2395,6 +2399,7 @@ function pageQuery(view = state.view, id = null) {
     if (!fixedEnd && last && last.end.getTime() <= requestNow.getTime() + 1) last.end = new Date(requestNow.getTime() + 60000);
   }
   return { view, id, pricingCompact:view === "pricing", projectGroups: view === "project-groups" ? [] : effectiveProjectGroups(), start:view === "project-groups" ? null : range.start?.toISOString() || null, end:view === "project-groups" ? null : fixedEnd ? range.end?.toISOString() : null,
+    ...(view === "projects" && !state.selectedProject ? {includeProjectQuota:false} : {}),
     ...(runtimeCapabilities.runtime === "hosted" && projectView && longRange ? {projectSubscription:"omit"} : {}),
     ...(projectView || (view === "conversations" && state.priceVisibility.subscription)
       ? { billingDay:state.billingDay, billingTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),

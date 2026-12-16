@@ -142,7 +142,7 @@ export function createPageData(metadata, query, now = new Date()) {
   const projectView = ['overview', 'projects'].includes(q.view);
   const conversationSubscription = q.view === 'conversations' && q.conversationSubscription === true;
   const activityModel = conversationSubscription && q.model !== 'all' ? q.model || null : null;
-  const weekly = projectView && q.projectSubscription !== 'only' ? projectQuotaWindow(metadata, q.start, q.end, now) : null;
+  const weekly = projectView && q.includeProjectQuota !== false && q.projectSubscription !== 'only' ? projectQuotaWindow(metadata, q.start, q.end, now) : null;
   const billingDay = normalizeBillingDay(q.billingDay);
   const timeZone = typeof q.billingTimeZone === 'string' && q.billingTimeZone.length <= 80 ? q.billingTimeZone : 'UTC';
   const needsSubscription = subscriptionCostsRequested(q);
@@ -150,12 +150,31 @@ export function createPageData(metadata, query, now = new Date()) {
   const projectCallBounds = new Map();
   const quotaActivity = new Map();
   let matched = 0;
+  function mergeProject(identity, cwd, summary, count) {
+    matched += count;
+    mergeSummary(totals, summary);
+    let group = groups.get(identity.key);
+    if (!group) {
+      group = { ...identity, paths: new Set(), sessionCount: 0, summary: summarize([], q.pricing), sessions: [], models: new Map() };
+      groups.set(identity.key, group);
+    }
+    group.paths.add(cwd || '');
+    group.sessionCount += count;
+    mergeSummary(group.summary, summary);
+    return group;
+  }
   const inRange = timestamp => { const n = Date.parse(timestamp); return n >= q.start && n <= q.end; };
   return {
     query: q,
     weekly,
     subscriptionActivity:subscription?.scan,
     billingCycleStart:subscription?.billingCycleStart,
+    addProjectTotals(session, count) {
+      for (const model of session.models) models.add(model);
+      folders.add(session.cwd || '');
+      const identity = projectIdentity(session, q.unknownProject || 'No project', q.projectGroups);
+      mergeProject(identity, session.cwd, summarizeCalls(session.calls), count);
+    },
     addSubscription(session) {
       if (!subscription?.scan) return;
       const key = conversationSubscription ? session.id : projectIdentity(session, q.unknownProject || 'No project', q.projectGroups).key;
@@ -228,11 +247,7 @@ export function createPageData(metadata, query, now = new Date()) {
         if (q.pricingCompact) return;
       }
       if (['detail', 'pricing'].includes(q.view)) { rawSessions.push({ ...row, calls, turns }); return; }
-      matched++;
-      mergeSummary(totals, summary);
-      let group = groups.get(identity.key);
-      if (!group) { group = { ...identity, paths: new Set(), sessionCount: 0, summary: summarize([], q.pricing), sessions: [], models: new Map() }; groups.set(identity.key, group); }
-      group.paths.add(row.cwd || ''); group.sessionCount++; mergeSummary(group.summary, summary);
+      const group = mergeProject(identity, row.cwd, summary, 1);
       group.sessions.push(row); group.sessions.sort((a,b) => String(b.summary.lastCall).localeCompare(String(a.summary.lastCall))); group.sessions.length = Math.min(group.sessions.length, 6);
       if (q.project === group.key) for (const model of row.models) {
         const s = summarizeCalls(calls.filter(c => c.model === model));
