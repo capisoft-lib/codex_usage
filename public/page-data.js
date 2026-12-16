@@ -17,6 +17,7 @@ export function parsePageQuery(value, now = new Date()) {
   }
   if (['id','node','model','projectFilter'].some(key=>q[key]!=null && typeof q[key]!=='string') || (q.folders!=null && (!Array.isArray(q.folders) || q.folders.some(value=>typeof value!=='string')))) throw new Error('Invalid filters');
   if (q.pricingCompact != null && typeof q.pricingCompact !== 'boolean') throw new Error('Invalid pricing report');
+  if (q.conversationSubscription != null && typeof q.conversationSubscription !== 'boolean') throw new Error('Invalid cost visibility');
   const start = q.start == null ? -Infinity : Date.parse(q.start);
   const end = q.end == null ? Infinity : Date.parse(q.end);
   if (Number.isNaN(start) || Number.isNaN(end) || start > end) throw new Error('Invalid range');
@@ -27,6 +28,11 @@ export function parsePageQuery(value, now = new Date()) {
 export function pageMetadata(data) {
   const weeklyQuota = { ...data.weeklyQuota }; delete weeklyQuota.observations;
   return { ...data, firstSessionAt: data.firstSessionAt || data.sessions?.map(s=>s.startedAt).filter(Boolean).sort()[0] || null, weeklyQuota: data.weeklyQuota ? weeklyQuota : null, weeklyQuotaHistory: [], sessions: [], quotaOnly: false, pageOnly: true, sessionCount: data.sessionCount ?? data.sessions?.length ?? 0 };
+}
+
+export function subscriptionCostsRequested(query) {
+  return ['overview', 'projects'].includes(query?.view)
+    || (query?.view === 'conversations' && query.conversationSubscription === true);
 }
 
 function usageOf(calls) {
@@ -133,11 +139,14 @@ export function createPageData(metadata, query, now = new Date()) {
   }
   const projectCatalog = new Map();
   const projectView = ['overview', 'projects'].includes(q.view);
+  const conversationSubscription = q.view === 'conversations' && q.conversationSubscription === true;
+  const activityModel = conversationSubscription && q.model !== 'all' ? q.model || null : null;
   const weekly = projectView ? projectQuotaWindow(metadata, q.start, q.end, now) : null;
   const billingDay = normalizeBillingDay(q.billingDay);
   const timeZone = typeof q.billingTimeZone === 'string' && q.billingTimeZone.length <= 80 ? q.billingTimeZone : 'UTC';
-  const billingCycleStart = projectView ? subscriptionCycleAt(+now, billingDay, timeZone).start : null;
-  const subscription = projectView ? createSubscriptionCost(metadata, {start:q.start,end:q.end,billingDay,timeZone}, +now) : null;
+  const needsSubscription = subscriptionCostsRequested(q);
+  const billingCycleStart = needsSubscription ? subscriptionCycleAt(+now, billingDay, timeZone).start : null;
+  const subscription = needsSubscription ? createSubscriptionCost(metadata, {start:q.start,end:q.end,billingDay,timeZone}, +now) : null;
   const scans = [weekly, subscription?.scan].filter(Boolean);
   const projectActivity = scans.length ? {
     scanFrom:Math.min(...scans.map(scan => scan.scanFrom)), scanTo:Math.max(...scans.map(scan => scan.scanTo)),
@@ -150,15 +159,18 @@ export function createPageData(metadata, query, now = new Date()) {
     query: q,
     weekly,
     projectActivity,
+    activityModel,
     billingCycleStart,
     addWeekly(session) {
       if (!projectActivity) return;
       const key = projectIdentity(session, q.unknownProject || 'No project', q.projectGroups).key;
-      const times = session._callTimes || (session.calls || []).map(call => Date.parse(call.timestamp));
+      const times = session._callActivity || session._callTimes || (session.calls || []).map(call =>
+        activityModel ? [Date.parse(call.timestamp), call.model === activityModel] : Date.parse(call.timestamp));
       const bounds = projectCallBounds.get(key) || [Infinity, -Infinity];
-      for (const time of times) {
+      for (const activity of times) {
+        const [time, matchesModel] = Array.isArray(activity) ? activity : [activity, true];
         if (!Number.isFinite(time)) continue;
-        subscription.add(key, time);
+        subscription.add(key, time, conversationSubscription && matchesModel ? session.id : null);
         if (!weekly || time < weekly.scanFrom || time > weekly.scanTo) continue;
         const selected = time >= weekly.from && time <= weekly.to;
         if (selected) {
@@ -241,7 +253,10 @@ export function createPageData(metadata, query, now = new Date()) {
         const value = r => ({ title: r.tableTitle, node: r.nodeAlias || q.localNode, project: r.tableProject, model: r.models.join(', ') || 'unknown', lastCall: Date.parse(r.summary.lastCall) || 0, exchanges: r.exchanges, calls: r.modelCalls, tokens: r.usage.totalTokens, duration: r.durationMs, cost: r.summary.cost.cost })[q.sortKey || 'lastCall'];
         rows.sort((a,b) => { const x=value(a), y=value(b); const c=typeof x === 'string' ? x.localeCompare(String(y), q.locale, {sensitivity:'base'}) : x-y; return (c || a.id.localeCompare(b.id)) * (q.sortDirection === 'asc' ? 1 : -1); });
         const total = rows.length, page = Math.min(q.page, Math.max(1, Math.ceil(total / q.pageSize)));
-        return { ...data, sessions: rows.slice((page-1)*q.pageSize, page*q.pageSize), pageData: { view: q.view, total, page, pageSize: q.pageSize, filters } };
+        const allocation = subscription?.finish().conversations;
+        const sessions = rows.slice((page-1)*q.pageSize, page*q.pageSize)
+          .map(row => allocation ? { ...row, subscription:allocation.get(row.id) || null } : row);
+        return { ...data, sessions, pageData: { view: q.view, total, page, pageSize: q.pageSize, filters } };
       }
       const projects = [...groups.values()].sort((a,b) => b.summary.cost.cost - a.summary.cost.cost);
       const projectQuota = weekly ? { resetsAt: weekly.resetsAt, plan:weekly.plan, projects: Object.fromEntries([...projectCallBounds].flatMap(([key, bounds]) => {
@@ -249,7 +264,8 @@ export function createPageData(metadata, query, now = new Date()) {
         return reading ? [[key, reading]] : [];
       })) } : null;
       const serializeGroup = g => ({ ...g, paths: [...g.paths], sessions: g.key === q.project ? g.sessions : [], models: [...g.models].map(([model, summary]) => ({model, summary})), cost: g.summary.cost, calls: [] });
-      return { ...data, sessions: q.view === 'overview' ? rows : [], pageData: { view: q.view, totals, matched, projectCount: projects.length, projects: (q.view === 'overview' ? projects.slice(0, OVERVIEW_PROJECT_LIMIT) : projects).map(serializeGroup), projectQuota, subscription:subscription?.finish(), buckets, filters, ...(overviewPricing ? pricingFields() : {}) } };
+      const allocation = subscription?.finish();
+      return { ...data, sessions: q.view === 'overview' ? rows : [], pageData: { view: q.view, totals, matched, projectCount: projects.length, projects: (q.view === 'overview' ? projects.slice(0, OVERVIEW_PROJECT_LIMIT) : projects).map(serializeGroup), projectQuota, subscription:allocation && {projects:allocation.projects, unallocated:allocation.unallocated}, buckets, filters, ...(overviewPricing ? pricingFields() : {}) } };
     },
   };
 }

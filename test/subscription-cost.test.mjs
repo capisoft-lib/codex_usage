@@ -113,3 +113,33 @@ test("page summaries use full-precision activity collected outside the selection
   builder.addWeekly({ projectName:"Alpha", _callTimes:calls.filter(([key]) => key === "alpha").map(([, at]) => time(at)) });
   assert.equal(cost(builder.finish().pageData.subscription, "name:alpha"), 24);
 });
+
+test("conversation and model filters preserve account usage and the siblings' share of the same interval", () => {
+  const createSession = (id, ...entries) => ({
+    id, title:id, projectName:"Alpha", calls:entries.map(([timestamp, model]) => ({
+      timestamp, model, usage:{inputTokens:12, totalTokens:12},
+    })),
+  });
+  const sessions = [
+    createSession("First", ["2026-01-01T00:15Z","gpt-6.2-sol"], ["2026-01-01T00:35Z","gpt-6.2-astra"]),
+    createSession("Second", ["2026-01-01T00:45Z","gpt-6.2-sol"]),
+    { ...createSession("Shared", ["2026-01-01T01:15Z","gpt-6.2-sol"]), projectName:"Beta" },
+    createSession("Shared alpha", ["2026-01-01T01:20Z","gpt-6.2-sol"]),
+  ];
+  const buildConversations = (query = {}) => {
+    const builder = createPageData({ weeklyQuotaHistory:[opening] }, { view:"conversations",
+      conversationSubscription:true, ...query }, new Date("2026-01-03T00:00Z"));
+    for (const session of sessions) { builder.add(session); builder.addWeekly(session); }
+    return builder.finish().sessions;
+  };
+  const displayedAmount = row => {
+    const amount = subscriptionAmount(row.subscription, amounts);
+    return amount === null ? null : Number(amount.toFixed(2));
+  };
+  const all = Object.fromEntries(buildConversations().map(row => [row.id, displayedAmount(row)]));
+  assert.deepEqual(all, { "Shared alpha":null, Shared:null, Second:20, First:40 });
+  const [filtered] = buildConversations({search:"First", model:"gpt-6.2-sol", pageSize:1});
+  assert.equal(displayedAmount(filtered),20);
+  const [hidden] = buildConversations({conversationSubscription:false, search:"First"});
+  assert.equal(hidden.subscription,undefined);
+});

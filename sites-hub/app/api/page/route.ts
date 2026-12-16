@@ -7,7 +7,7 @@ import { DAY_MS } from '../../../../src/storage/daily-rollups.mjs';
 import { readRecapRollups } from '../../../lib/annual-recap-rollups.mjs';
 import { quotaMetadataForOwner, quotaMetadataQuery } from '../../../lib/usage';
 import { PRICING_CATALOG_VERSION } from '../../../public/dashboard/pricing-catalog.js';
-import { createPageData, parsePageQuery } from '../../../public/dashboard/page-data.js';
+import { createPageData, parsePageQuery, subscriptionCostsRequested } from '../../../public/dashboard/page-data.js';
 import { matchesQuotaEtag } from '../../../public/dashboard/quota-periods.js';
 
 export async function GET(request: Request) {
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       const status = recapSnapshot ? (recapSnapshot.rebuilt ? 'rebuilt' : 'ready') : 'fallback';
       recapTiming = `recap-rollups;dur=${Math.round(performance.now()-start)};desc="${status}"`;
     }
-    const useCurrentObservations = ['overview', 'projects'].includes(parsed?.view);
+    const useCurrentObservations = subscriptionCostsRequested(parsed);
     const metadata = recapSnapshot?.metadata ?? await quotaMetadataForOwner(owner, statistics || (parsed?.view === 'overview' && Date.parse(parsed.start) === 0), useCurrentObservations, useCurrentObservations);
     let builder;
     try { builder = createPageData(metadata, raw, now); } catch { return json({error:'Filtres invalides.'},400); }
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
       },false,{...(['conversations','detail','pricing'].includes(q.view)?{model:q.model,node:q.node,folders:q.folders}:{}),aggregate:q.pricingCompact || !['detail','pricing'].includes(q.view),recap:q.view === 'statistics',includeTurns:!q.pricingCompact && q.view !== 'statistics',buckets:q.buckets,prepareCache:false});
       if (builder.projectActivity) await readSessionSlices(db(),owner,new Date(builder.projectActivity.scanFrom).toISOString(),new Date(builder.projectActivity.scanTo).toISOString(),false,null,(row: {snapshot_json:string;node_id:string;session_id:string})=>{
         builder.addWeekly({...JSON.parse(row.snapshot_json),id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id});
-      },false,{aggregate:true,callTimes:true,prepareCache:false});
+      },false,{aggregate:true,callTimes:true,activityModel:builder.activityModel,prepareCache:false});
       if(q.view === 'conversations') {
         const filters=await readFilters(db(),owner);
         for(const cwd of filters.folders) builder.add({cwd,models:filters.models,calls:[],turns:[]});

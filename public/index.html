@@ -238,7 +238,8 @@
                 <th><button class="sort-button" data-sort="lastCall"><span data-i18n="table.lastCall">Dernier appel</span><i></i></button></th>
                 <th><button class="sort-button" data-sort="calls"><span data-i18n="table.calls">Appels</span><i></i></button></th>
                 <th><button class="sort-button" data-sort="tokens"><span data-i18n="table.tokens">Tokens</span><i></i></button></th>
-                <th><button class="sort-button" data-sort="cost"><span data-i18n="table.cost">Coût API</span><i></i></button></th>
+                <th data-conversation-price="api"><button class="sort-button" data-sort="cost"><span data-i18n="table.cost">Coût API</span><i></i></button></th>
+                <th scope="col" data-conversation-price="subscription" data-i18n="projects.subscriptionPrice">Coût abonnement</th>
               </tr></thead>
               <tbody id="conversationRows"></tbody>
             </table>
@@ -293,6 +294,13 @@
           </div>
           <div class="panel" role="tabpanel" id="settingsCostsPanel" aria-labelledby="settingsCostsTab" tabindex="0" hidden>
             <div class="settings-section-body">
+              <section class="settings-item">
+                <h2 id="priceVisibilityHeading" data-i18n="settings.priceVisibility">Coûts affichés dans les listes</h2>
+                <div class="quota-visibility-options" role="group" aria-labelledby="priceVisibilityHeading">
+                  <label><input id="showApiPrice" type="checkbox" data-price-setting="api" checked><span data-i18n="projects.apiCost">Coût API</span></label>
+                  <label><input id="showSubscriptionPrice" type="checkbox" data-price-setting="subscription" checked><span data-i18n="projects.subscriptionPrice">Coût abonnement</span></label>
+                </div>
+              </section>
               <section class="settings-item">
                 <h2 data-i18n="pricing.title">Tarifs API</h2>
                 <p class="dialog-copy" data-i18n="settings.pricingHint">Cette estimation reproduit les tarifs API Standard ou Fast observés et ne représente pas votre abonnement Codex.</p>

@@ -404,3 +404,12 @@ export const SUBSCRIPTION_COST_I18N = {
   ru: {"projects.subscriptionPrice":"Стоимость подписки","projects.subscriptionUnavailable":"Недостаточно данных о квоте или цене за этот период.","projects.subscriptionEstimate":"Доля подписки по доступным данным о квоте.","projects.subscriptionProvisional":"Предварительная оценка до конца расчётного периода.","projects.subscriptionUnallocated":"Нераспределённая стоимость подписки","subscription.billingDay":"День продления","subscription.billingHint":"Укажите день из счёта. В коротких месяцах расчётный период начинается в последний день месяца."},
   zh: {"projects.subscriptionPrice":"订阅费用","projects.subscriptionUnavailable":"此期间的配额或价格数据不足，无法估算。","projects.subscriptionEstimate":"根据已有配额记录分摊的订阅费用。","projects.subscriptionProvisional":"账单周期结束前为暂估值。","projects.subscriptionUnallocated":"未分摊的订阅费用","subscription.billingDay":"续费日期","subscription.billingHint":"请输入账单上的日期。较短的月份以月末作为周期起始日。"},
 };
+
+const PRICE_VISIBILITY_HEADINGS = {
+  fr:"Coûts affichés dans les listes", en:"Costs shown in lists", de:"Angezeigte Kosten in Listen",
+  es:"Costes visibles en las listas", it:"Costi visibili negli elenchi", pt:"Custos visíveis nas listas",
+  ja:"一覧に表示する料金", ru:"Стоимость в списках", zh:"列表中显示的费用",
+};
+for (const [language, heading] of Object.entries(PRICE_VISIBILITY_HEADINGS)) {
+  SUBSCRIPTION_COST_I18N[language]["settings.priceVisibility"] = heading;
+}

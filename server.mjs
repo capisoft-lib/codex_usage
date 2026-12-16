@@ -3,7 +3,7 @@ import { delivery } from "./src/notification-delivery.mjs";
 import { randomUUID } from "node:crypto";
 import { miniPreferences } from "./src/desktop-options.mjs";
 import { PRICING_CATALOG_VERSION } from "./public/pricing-catalog.js";
-import { createPageData, pageMetadata } from "./public/page-data.js";
+import { createPageData, pageMetadata, subscriptionCostsRequested } from "./public/page-data.js";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { createQuotaDetail, quotaMetadata } from "./public/quota-data.js";
 import { matchesQuotaEtag, normalizeQuotaPeriods } from "./public/quota-periods.js";
@@ -205,9 +205,14 @@ async function routeApi(request, response, url) {
     const data = meshHub ? meshHub.metadata() : source === "centralized"
       ? await usageCollector.centralizedUsage(force) : usageCollector.store.repository.metadata();
     const metadata = pageMetadata(data);
-    const safeMetadata = { ...toPublicUsage({ ...metadata, weeklyQuota: data.weeklyQuota }), sessionCount: metadata.sessionCount, firstSessionAt: metadata.firstSessionAt };
     let builder;
-    try { builder = createPageData(safeMetadata, raw); } catch { sendJson(response, 400, { error: "Filtres invalides." }); return true; }
+    try {
+      const parsed = JSON.parse(raw);
+      const safeMetadata = { ...toPublicUsage({ ...metadata, weeklyQuota:data.weeklyQuota,
+        weeklyQuotaHistory:subscriptionCostsRequested(parsed) ? data.weeklyQuotaHistory : [] }),
+        sessionCount:metadata.sessionCount, firstSessionAt:metadata.firstSessionAt };
+      builder = createPageData(safeMetadata, parsed);
+    } catch { sendJson(response, 400, { error: "Filtres invalides." }); return true; }
     const q = builder.query;
     const etag = `"${createHash("sha256").update(JSON.stringify([source, data.generatedAt, data.analyzerVersion, data.revision, raw, builder.weekly, builder.billingCycleStart, q.pricingCompact ? PRICING_CATALOG_VERSION : null, q.view === 'statistics' ? q.end : null])).digest("hex")}"`;
     response.setHeader("ETag", etag);
@@ -232,8 +237,8 @@ async function routeApi(request, response, url) {
         if (builder.projectActivity) await readSessionSlices(database,LOCAL_OWNER,new Date(builder.projectActivity.scanFrom).toISOString(),new Date(builder.projectActivity.scanTo).toISOString(),false,null,row => {
           let session = JSON.parse(row.snapshot_json);
           if(meshHub) session = {...session,id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id};
-          builder.addWeekly({...toPublicUsage({sessions:[session]}).sessions[0], _callTimes:session._callTimes});
-        },false,{aggregate:true,callTimes:true,prepareCache:false});
+          builder.addWeekly({...toPublicUsage({sessions:[session]}).sessions[0], _callTimes:session._callTimes, _callActivity:session._callActivity});
+        },false,{aggregate:true,callTimes:true,activityModel:builder.activityModel,prepareCache:false});
       } else for (const session of data.sessions) {
         const safeSession = toPublicUsage({ sessions: [session] }).sessions[0];
         builder.add(safeSession);

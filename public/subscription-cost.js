@@ -117,7 +117,7 @@ export function createSubscriptionCost(data, { start, end, billingDay, timeZone 
     } while (from < interval.to);
   }
 
-  function add(key, time) {
+  function add(key, time, conversationId = null) {
     // A call at the reading timestamp belongs to the interval ending there.
     let low = 0, high = slices.length;
     while (low < high) {
@@ -127,19 +127,30 @@ export function createSubscriptionCost(data, { start, end, billingDay, timeZone 
     }
     let slice = slices[low];
     if (slice?.to === time && slices[low + 1]?.from === time && slices[low + 1].includesStart) slice = slices[low + 1];
-    if (!slice?.attributable || time < slice.from || (time === slice.from && !slice.includesStart)) return;
+    if (!slice?.attributable || !slice.cycle.complete || time < slice.from || (time === slice.from && !slice.includesStart)) return;
     slice.shared ||= slice.key !== null && slice.key !== key;
     slice.key ??= key;
     slice.calls++;
-    if (time >= start && time <= end) slice.selected++;
+    if (time < start || time > end) return;
+    slice.selected++;
+    if (conversationId) {
+      slice.conversations ||= new Map();
+      slice.conversations.set(conversationId, (slice.conversations.get(conversationId) || 0) + 1);
+    }
   }
 
   function finish() {
-    const projects = new Map(), unallocated = { shares:Object.create(null), provisional:false };
+    const projects = new Map(), conversations = new Map();
+    const unallocated = { shares:Object.create(null), provisional:false };
     function assign(target, slice, points) {
       const { plan, total, provisional } = slice.cycle;
       target.shares[plan] = (target.shares[plan] || 0) + points / total;
       target.provisional ||= provisional;
+    }
+    function assignCalls(targets, key, slice, count) {
+      const target = targets.get(key) || { shares:Object.create(null), provisional:false };
+      assign(target, slice, slice.points * count / slice.calls);
+      targets.set(key, target);
     }
     for (const slice of slices) {
       if (!slice.cycle.complete) continue;
@@ -148,12 +159,11 @@ export function createSubscriptionCost(data, { start, end, billingDay, timeZone 
         const ratio = slice.to === slice.from ? 1 : overlap / (slice.to - slice.from);
         if (ratio > 0) assign(unallocated, slice, slice.points * ratio);
       } else if (slice.selected) {
-        const project = projects.get(slice.key) || { shares:Object.create(null), provisional:false };
-        assign(project, slice, slice.points * slice.selected / slice.calls);
-        projects.set(slice.key, project);
+        assignCalls(projects, slice.key, slice, slice.selected);
+        for (const [id, count] of slice.conversations || []) assignCalls(conversations, id, slice, count);
       }
     }
-    return { projects:Object.fromEntries(projects), unallocated };
+    return { projects:Object.fromEntries(projects), conversations, unallocated };
   }
   const scan = slices.filter(slice => slice.cycle.complete && slice.attributable);
   return { scan:scan.length ? { scanFrom:scan[0].from, scanTo:scan.at(-1).to } : null, add, finish };

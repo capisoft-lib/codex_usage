@@ -46,6 +46,7 @@ const DATA_MODE_KEY = "codex-usage-data-mode";
 const SETTINGS_TAB_KEY = "codex-usage-settings-tab";
 const DASHBOARD_QUOTA_VISIBILITY_KEY = "codex-usage-dashboard-quota-visibility-v1";
 const MINI_QUOTA_VISIBILITY_KEY = "codex-usage-mini-quota-visibility-v1";
+const PRICE_VISIBILITY_KEY = "codex-usage-price-visibility-v1";
 const TIME_FORMAT_KEY = "codex-usage-time-format";
 const HOSTED_RUNTIME_HINT = location.pathname?.startsWith("/dashboard/") || new URLSearchParams(location.search).get("hosted") === "1";
 let runtimeCapabilities = {
@@ -468,6 +469,7 @@ const state = {
   pricing: loadPricing(),
   subscriptionAmounts: loadSubscriptionAmounts(),
   billingDay: loadBillingDay(),
+  priceVisibility: loadVisibility(PRICE_VISIBILITY_KEY, ["api", "subscription"]),
   chartZoom: {},
   chartZoomBasePeriods: {},
   transientRange: null,
@@ -502,15 +504,15 @@ const formatDate = (value) => new Intl.DateTimeFormat(locale(), clockOptions({ d
 const PWA_INSTALL_TOAST_DISMISSED_KEY = "codex-usage-pwa-install-toast-dismissed-v1";
 const PWA_INSTALLED_KEY = "codex-usage-pwa-installed";
 
-function loadQuotaVisibility(key) {
-  try {
-    const stored = JSON.parse(localStorage.getItem(key));
-    return { fiveHour: stored?.fiveHour !== false, weekly: stored?.weekly !== false };
-  } catch { return { fiveHour: true, weekly: true }; }
+function loadVisibility(key, fields) {
+  let stored;
+  try { stored = JSON.parse(localStorage.getItem(key)); }
+  catch { /* Defaults also apply when browser storage is unavailable. */ }
+  return Object.fromEntries(fields.map(field => [field, stored?.[field] !== false]));
 }
 
-const dashboardQuotaVisibility = loadQuotaVisibility(DASHBOARD_QUOTA_VISIBILITY_KEY);
-const miniQuotaVisibility = loadQuotaVisibility(MINI_QUOTA_VISIBILITY_KEY);
+const dashboardQuotaVisibility = loadVisibility(DASHBOARD_QUOTA_VISIBILITY_KEY, ["fiveHour", "weekly"]);
+const miniQuotaVisibility = loadVisibility(MINI_QUOTA_VISIBILITY_KEY, ["fiveHour", "weekly"]);
 if (!miniQuotaVisibility.fiveHour && !miniQuotaVisibility.weekly) miniQuotaVisibility.fiveHour = true;
 
 function syncDashboardQuotaVisibilityUi() {
@@ -1484,6 +1486,7 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
     return;
   }
   const pluralRules = new Intl.PluralRules(locale());
+  const { api:showApi, subscription:showSubscription } = state.priceVisibility;
   target.innerHTML = groups.map((group, index) => {
     const active = isSelectedProject(group);
     const share = total ? group.cost.cost / total * 100 : 0;
@@ -1491,21 +1494,21 @@ function renderProjectRows(selector, groups, { navigate = false, totalCost = nul
     const sessionCount = group.sessionCount ?? group.sessions.length;
     const pluralKey = `projects.sessionCount.${pluralRules.select(sessionCount)}`;
     const sessionLabel = t(I18N[state.language]?.[pluralKey] ? pluralKey : "projects.sessionCount", { n:formatInt(sessionCount) });
-    const apiShare = t("projects.apiShare", { n:new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(share) });
-    const subscriptionPrice = subscriptionDisplay(subscription?.projects?.[group.key]);
+    const meta = [sessionLabel, `${formatCompact(tokens)}\u00a0${t("units.tokens")}`];
+    if (showApi) meta.splice(1, 0, t("projects.apiShare", { n:new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(share) }));
     const subscriptionId = `${target.id}-subscription-${index}`;
-    return `<button class="project-row${active ? " active" : ""}" type="button" data-project-index="${index}" aria-pressed="${active}" aria-label="${escapeHtml(t("projects.filter", { name: group.name }))}" aria-describedby="${subscriptionId}">
+    const price = showSubscription ? subscriptionDisplay(subscription?.projects?.[group.key]) : null;
+    const apiMarkup = showApi ? `<span class="project-value"><span class="project-value-label">${escapeHtml(t("projects.apiCost"))}</span> ${formatApiSummary(group.cost)}</span>` : "";
+    const subscriptionMarkup = price ? `<span class="project-value project-subscription" id="${subscriptionId}" title="${escapeHtml(price.title)}"><span class="project-value-label">${escapeHtml(t("projects.subscriptionPrice"))}</span> ${escapeHtml(price.text)}</span>` : "";
+    return `<button class="project-row${active ? " active" : ""}" type="button" data-project-index="${index}" aria-pressed="${active}" aria-label="${escapeHtml(t("projects.filter", { name: group.name }))}"${price ? ` aria-describedby="${subscriptionId}"` : ""}>
       <span class="project-name">${escapeHtml(group.name)}</span>
-      <span class="project-prices">
-        <span class="project-value"><span class="project-value-label">${escapeHtml(t("projects.apiCost"))}</span> ${formatApiSummary(group.cost)}</span>
-        <span class="project-value project-subscription" id="${subscriptionId}" title="${escapeHtml(subscriptionPrice.title)}"><span class="project-value-label">${escapeHtml(t("projects.subscriptionPrice"))}</span> ${escapeHtml(subscriptionPrice.text)}</span>
-      </span>
-      <span class="project-meta">${escapeHtml(sessionLabel)} · ${escapeHtml(apiShare)} · ${formatCompact(tokens)}&nbsp;${escapeHtml(t("units.tokens"))}</span>
-      <progress class="project-bar" max="${max}" value="${group.cost.cost}" aria-label="${escapeHtml(group.name)}"></progress>
+      ${showApi || showSubscription ? `<span class="project-prices">${apiMarkup}${subscriptionMarkup}</span>` : ""}
+      <span class="project-meta">${escapeHtml(meta.join(" · "))}</span>
+      ${showApi ? `<progress class="project-bar" max="${max}" value="${group.cost.cost}" aria-label="${escapeHtml(group.name)}"></progress>` : ""}
     </button>`;
   }).join("");
-  const unallocated = subscriptionDisplay(subscription?.unallocated);
-  if (!navigate && unallocated.text !== "—") {
+  const unallocated = showSubscription && !navigate ? subscriptionDisplay(subscription?.unallocated) : null;
+  if (unallocated && unallocated.text !== "—") {
     target.insertAdjacentHTML("beforeend", `<p class="project-unallocated" title="${escapeHtml(unallocated.title)}">${escapeHtml(t("projects.subscriptionUnallocated"))} <strong>${escapeHtml(unallocated.text)}</strong></p>`);
   }
   $$(`${selector} .project-row`).forEach((row) => row.addEventListener("click", () => {
@@ -1786,9 +1789,22 @@ function renderTable(sessions) {
   state.page = Math.min(Math.max(1, state.page), totalPages);
   const startIndex = (state.page - 1) * state.pageSize;
   const visible = pagination ? filtered : filtered.slice(startIndex, startIndex + state.pageSize);
-  $("#conversationRows").innerHTML = visible.length ? visible.map((session) =>
-    `<tr data-session-id="${escapeHtml(session.id)}" tabindex="0"><td><div class="conversation-name">${escapeHtml(sessionTitle(session))}</div><div class="conversation-date">${formatInt(session.exchanges)} ${session.exchanges === 1 ? t("table.exchange") : t("table.exchanges").toLocaleLowerCase(locale())} · ${formatDuration(session.durationMs)}</div></td><td><span class="node-pill">${escapeHtml(session.tableNode)}</span></td><td><span class="project-pill" title="${escapeHtml(session.cwd || session.tableProject)}">${escapeHtml(session.tableProject)}</span></td><td>${usageProfilesMarkup(session.calls, { limit: 2, compact: true })}</td><td class="last-call"><time datetime="${escapeHtml(session.tableLastCall)}">${formatDate(new Date(session.tableLastCall))}</time></td><td>${formatInt(session.modelCalls)}</td><td title="${formatInt(session.usage.totalTokens)} ${t("units.tokens")}">${formatCompact(session.usage.totalTokens)}</td><td><div class="cost-stack"><strong>${formatApiSummary(session.tableCost)}${session.tableCost.estimatedCalls ? " ≈" : ""}</strong><span>${formatCreditSummary(session.tableCredits)} Codex</span></div></td></tr>`
-  ).join("") : `<tr><td colspan="8" class="empty">${t("conversation.none")}</td></tr>`;
+  const { api:showApi, subscription:showSubscription } = state.priceVisibility;
+  const columnCount = 7 + Number(showApi) + Number(showSubscription);
+  $("#conversationRows").innerHTML = visible.length ? visible.map((session) => {
+    const price = showSubscription ? subscriptionDisplay(session.subscription) : null;
+    return `<tr data-session-id="${escapeHtml(session.id)}" tabindex="0">
+      <td><div class="conversation-name">${escapeHtml(sessionTitle(session))}</div><div class="conversation-date">${formatInt(session.exchanges)} ${session.exchanges === 1 ? t("table.exchange") : t("table.exchanges").toLocaleLowerCase(locale())} · ${formatDuration(session.durationMs)}</div></td>
+      <td><span class="node-pill">${escapeHtml(session.tableNode)}</span></td>
+      <td><span class="project-pill" title="${escapeHtml(session.cwd || session.tableProject)}">${escapeHtml(session.tableProject)}</span></td>
+      <td>${usageProfilesMarkup(session.calls, { limit: 2, compact: true })}</td>
+      <td class="last-call"><time datetime="${escapeHtml(session.tableLastCall)}">${formatDate(new Date(session.tableLastCall))}</time></td>
+      <td>${formatInt(session.modelCalls)}</td>
+      <td title="${formatInt(session.usage.totalTokens)} ${t("units.tokens")}">${formatCompact(session.usage.totalTokens)}</td>
+      ${showApi ? `<td><div class="cost-stack"><strong>${formatApiSummary(session.tableCost)}${session.tableCost.estimatedCalls ? " ≈" : ""}</strong><span>${formatCreditSummary(session.tableCredits)} Codex</span></div></td>` : ""}
+      ${price ? `<td class="conversation-subscription" title="${escapeHtml(price.title)}">${escapeHtml(price.text)}</td>` : ""}
+    </tr>`;
+  }).join("") : `<tr><td colspan="${columnCount}" class="empty">${t("conversation.none")}</td></tr>`;
   const rangeStart = filtered.length ? startIndex + 1 : 0;
   const rangeEnd = Math.min(startIndex + visible.length, pagination?.total ?? filtered.length);
   $("#tableCount").textContent = t("table.range", { start: rangeStart, end: rangeEnd, total: pagination?.total ?? filtered.length });
@@ -2330,7 +2346,9 @@ function pageQuery(view = state.view, id = null) {
     if (!fixedEnd && last && last.end.getTime() <= requestNow.getTime() + 1) last.end = new Date(requestNow.getTime() + 60000);
   }
   return { view, id, pricingCompact:view === "pricing", projectGroups: view === "project-groups" ? [] : effectiveProjectGroups(), start:view === "project-groups" ? null : range.start?.toISOString() || null, end:view === "project-groups" ? null : fixedEnd ? range.end?.toISOString() : null,
-    ...(["overview", "projects"].includes(view) ? { billingDay:state.billingDay, billingTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
+    ...(["overview", "projects"].includes(view) || (view === "conversations" && state.priceVisibility.subscription)
+      ? { billingDay:state.billingDay, billingTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
+    ...(view === "conversations" ? { conversationSubscription:state.priceVisibility.subscription } : {}),
     node:clearTableFilters ? "all" : state.node, model:clearTableFilters ? "all" : state.model, folders:clearTableFilters ? [] : [...state.folders].sort(), search:clearTableFilters ? "" : state.query, usageThreshold:clearTableFilters ? 0 : state.usageThreshold,
     page:state.page, pageSize:state.pageSize, sortKey:state.sortKey, sortDirection:state.sortDirection,
     project:state.selectedProject?.key, locale:locale(), unknownProject:t("projects.unknown"), untitled:t("conversation.untitled"), localNode:t("node.local"),
@@ -2619,6 +2637,17 @@ $("#subscriptionForm").addEventListener("submit", (event) => {
   $("#subscriptionStatus").textContent = t(message);
   render();
 });
+$$("[data-price-setting]").forEach(input => input.addEventListener("change", () => {
+  state.priceVisibility[input.dataset.priceSetting] = input.checked;
+  if (!state.priceVisibility.api && state.sortKey === "cost") {
+    state.sortKey = "lastCall";
+    state.sortDirection = "desc";
+    state.page = 1;
+  }
+  try { localStorage.setItem(PRICE_VISIBILITY_KEY, JSON.stringify(state.priceVisibility)); }
+  catch { /* The preference remains active in this tab. */ }
+  render();
+}));
 $("#projectSearch").addEventListener("input", (event) => { state.projectQuery = event.target.value; if (state.data) renderProjectsPage(overviewSessions()); });
 $("#settingsPricingButton").addEventListener("click", openPricing);
 $("#timeFormatSelect")?.addEventListener("change", (event) => {
@@ -2731,6 +2760,8 @@ function syncPageChrome() {
   document.body.dataset.page = page;
   $$(".page").forEach((section) => { section.hidden = section.dataset.page !== page; });
   $$('[data-period]').forEach((button) => button.classList.toggle("active", button.dataset.period === state.period));
+  for (const input of $$("[data-price-setting]")) input.checked = state.priceVisibility[input.dataset.priceSetting];
+  for (const header of $$("[data-conversation-price]")) header.hidden = !state.priceVisibility[header.dataset.conversationPrice];
   setActiveNav(page);
   const title = $("#pageTitle");
   if (title) title.textContent = t(PAGE_TITLE_KEYS[page]);

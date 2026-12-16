@@ -165,7 +165,11 @@ export async function readSessionSlices(
     AND (t.started_ms BETWEEN ${lower} AND ${upper}${includeInvalid ? " OR t.started_ms IS NULL" : ""})
     ${rawOnly('t','t.started_ms')} ${model ? "AND t.model=?" : ""} ${options.aggregate ? "GROUP BY t.model" : ''} ORDER BY sort_ordinal))`;
   const models = `(SELECT json_group_array(model) FROM usage_session_models m WHERE m.node_id=s.node_id AND m.session_id=s.session_id)`;
-  const projection = options.callTimes ? `json_patch(s.snapshot_json,json_object('_callTimes',json((
+  const projection = options.callTimes && options.activityModel ? `json_patch(s.snapshot_json,json_object('_callActivity',json((
+    SELECT json_group_array(json_array(timestamp_ms,matches_model)) FROM (
+      SELECT c.timestamp_ms,MAX(c.model=?) AS matches_model FROM usage_calls c
+      WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range} GROUP BY c.timestamp_ms)))))`
+    : options.callTimes ? `json_patch(s.snapshot_json,json_object('_callTimes',json((
     SELECT json_group_array(DISTINCT c.timestamp_ms) FROM usage_calls c
     WHERE c.node_id=s.node_id AND c.session_id=s.session_id AND ${range}))))` : callsOnly
     ? `json_object('calls',json(${calls}))`
@@ -176,9 +180,10 @@ export async function readSessionSlices(
   // Raw detail/export reads keep the smaller memory-bounded batches.
   const batchSize = options.callTimes ? 512 : options.aggregate ? 1024 : 128;
   const projectionModelParameters = callsOnly || options.includeTurns === false ? 1 : 2;
+  const projectionParameters = options.callTimes && options.activityModel ? [options.activityModel]
+    : model ? Array(projectionModelParameters).fill(model) : [];
   for (;;) {
-    const values = model ? Array(projectionModelParameters).fill(model) : [];
-    values.push(owner, cursorNode, cursorSession);
+    const values = [owner, cursorNode, cursorSession];
     let where = "";
     if (id) {
       const separator = id.indexOf(":");
@@ -213,7 +218,7 @@ export async function readSessionSlices(
       SELECT s.node_id,s.session_id,${projection} AS snapshot_json FROM page s
       ORDER BY s.node_id,s.session_id`,
       )
-      .bind(...(model ? [...values.slice(projectionModelParameters), ...values.slice(0, projectionModelParameters)] : values))
+      .bind(...values, ...projectionParameters)
       .all();
     const rows = result.results || [];
     for (const row of rows) await consume(row);

@@ -66,7 +66,7 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
       import { DAY_MS } from ${JSON.stringify(new URL("../../src/storage/daily-rollups.mjs", import.meta.url).href)};
       import { readRecapRollups } from ${JSON.stringify(new URL("../lib/annual-recap-rollups.mjs", import.meta.url).href)};
       import { PRICING_CATALOG_VERSION } from ${JSON.stringify(new URL("../../public/pricing-catalog.js", import.meta.url).href)};
-      import { createPageData, parsePageQuery } from ${JSON.stringify(new URL("../../public/page-data.js", import.meta.url).href)};
+      import { createPageData, parsePageQuery, subscriptionCostsRequested } from ${JSON.stringify(new URL("../../public/page-data.js", import.meta.url).href)};
       import { requireViewer } from ${JSON.stringify(new URL("../lib/auth.ts", import.meta.url).href)};
       import { json } from ${JSON.stringify(new URL("../lib/mesh.ts", import.meta.url).href)};
       const quotaMetadataQuery = globalThis[${JSON.stringify(`${globalsKey}MetadataQuery`)}];
@@ -197,6 +197,11 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     // starts after the preceding 74-point account reading.
     assert.equal(subscription.projects["github:https://github.com/example/alpha"].shares.pro,1 / 75);
     assert.equal(subscription.projects["github:https://github.com/example/alpha"].provisional,true);
+    const conversations = await route.GET(request({...subscriptionQuery, view:"conversations",
+      conversationSubscription:true, model:value.model}));
+    assert.equal(conversations.status,200);
+    const conversation = (await conversations.json()).sessions.find(row => row.id === "a:0000");
+    assert.equal(conversation.subscription.shares.pro,1 / 75);
     database.prepare("UPDATE mesh_nodes SET quota_history_json='broken-history', quota_json='broken-quota' WHERE id='a'").run();
     const resilient=await route.GET(request({...query,view:'projects'}));
     assert.equal(resilient.status,200,'Projects must not depend on parsing quota data');
