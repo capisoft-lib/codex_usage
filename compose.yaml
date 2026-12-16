@@ -13,6 +13,13 @@ services:
     ports:
       - "127.0.0.1:4317:4317"
     environment:
+      NOTIFY_TELEGRAM_TOKEN: ${NOTIFY_TELEGRAM_TOKEN:-}
+      NOTIFY_TELEGRAM_CHAT: ${NOTIFY_TELEGRAM_CHAT:-}
+      NOTIFY_RESEND_KEY: ${NOTIFY_RESEND_KEY:-}
+      NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-}
+      NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+      NOTIFY_PUSH_CONTACT: ${NOTIFY_PUSH_CONTACT:-}
+      NOTIFY_ORIGIN: ${NOTIFY_ORIGIN:-}
       REFRESH_INTERVAL_MS: ${REFRESH_INTERVAL_MS:-60000}
       MESH_HUB_URL: ${MESH_HUB_URL:-}
       # Preserve the host PC name in containers; MESH_NODE_ALIAS remains an explicit override.

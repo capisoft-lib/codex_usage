@@ -1,11 +1,16 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v30-offline`;
+const CACHE_NAME = `${CACHE_PREFIX}v31-notifications`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",
   "./annual-recap.css",
   "./api-pricing.js",
   "./app.js",
+  "./notification-ui.js",
+  "./notification-text.js",
+  "./notification-rules.js",
+  "./notification-center.js",
+  "./notification-center.css",
   "./conversation-title.js",
   "./credit-balance.js",
   "./page-data.js",
@@ -52,6 +57,15 @@ const NAVIGATION_ASSETS = new Map([
   [new URL("./index", self.location).pathname, new URL("./index.html", self.location).href],
   [new URL("./mini", self.location).pathname, new URL("./mini.html", self.location).href],
 ]);
+
+self.addEventListener("push", event => {
+  const { body, silent, tag } = event.data.json();
+  event.waitUntil(self.registration.showNotification("Codex Usage", { body, silent, tag, icon: "./icon-192.png" }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(new URL("./#quota", self.location).href));
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));

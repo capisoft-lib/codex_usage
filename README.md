@@ -33,6 +33,28 @@ Available Codex reset credits automatically appear under the quota forecast with
 
 When Codex reports a finite account credit balance, the weekly quota page shows that balance and its observation time. The consumption panel plots the balance on a separate credit scale using readings from Codex session logs and the local App Server. It shows the net balance change over the observed part of the selected week. Readings can include complimentary and purchased credits in a single balance.
 
+### Quota notifications (1.8.0 development version)
+
+Open **Settings → Manage notifications** to enable alerts. Select the channels for each rule and save. The bell opens the last 100 events and marks them read. Use **Channels** to grant browser permission, register a Web Push device or send a real test. Tests bypass the master switch and quiet hours.
+
+- **Banked Resets** defaults to reminders 60 and 10 minutes before each expiry. Enter minutes separated by commas. Credits sharing a deadline are grouped. An increase indicates a new credit. A decrease before the deadline suggests redemption, and disappearance at or after the deadline suggests expiry. Codex supplies quantities and deadlines, so a change during a monitoring gap can be ambiguous.
+- **5-hour and weekly quotas** support remaining percentages, exhaustion, advance reminders, confirmed renewals and optional depletion forecasts. The 5-hour rule can also report the first activity in a new window. Forecasts extrapolate recent observations over up to 30 minutes or six hours respectively. They need at least five minutes or one hour of history. An elapsed countdown alone never confirms renewal.
+- **Preferences** controls the monitored source, sound where supported and quiet hours in the time zone of the browser saving the settings. Quiet events only appear in history. Turning alerts off retains the rules. Alerts start disabled.
+
+The Node dashboard checks every 15 seconds while running. Allow for the collector refresh interval. Observations older than five minutes are ignored. Banked Reset alerts need a collector with live Codex account access. A container reading only session files does not have those credentials. Use one dashboard server per account to share alerts across machines. Independent servers cannot coordinate. OpenAI Sites and deployments without access to the notification API use browser storage and browser delivery with the tab open. Background tabs can be throttled.
+
+| Channel | Setup |
+| --- | --- |
+| Browser | Allow notifications on a secure origin or localhost and keep a dashboard tab open. One tab claims each browser alert. |
+| Desktop | Start the dashboard through `npm run start:desktop` with its local port free. The helper owns the server and can notify while the mini window is closed. |
+| Mobile Web Push | Set `NOTIFY_PUSH_CONTACT` to a valid mailto URL. On the phone open the HTTPS dashboard, install the web app if required, and connect from Channels. Repeat for each device. |
+| Telegram | Set `NOTIFY_TELEGRAM_TOKEN` and `NOTIFY_TELEGRAM_CHAT` on the server. |
+| Email | Set `NOTIFY_RESEND_KEY`, `NOTIFY_EMAIL_FROM` and `NOTIFY_EMAIL_TO` on the server for Resend. |
+
+Pass these variables to the Node process or use the Compose environment file. Restart after changing them. The browser never receives provider secrets. Outbound messages contain quota information and dates. Sent indicates acceptance by the channel, not confirmation that the person saw it. Keep the private `notifications.json` beside the snapshot or `mesh-notifications.json` beside the hub store (override with `NOTIFY_STATE_PATH`) out of version control. It contains rules, event history, push subscriptions and the VAPID key.
+
+By default the notification API is loopback-only. For a trusted private reverse proxy, set `NOTIFY_ORIGIN` to the exact HTTPS origin without a trailing slash. The proxy must authenticate access, preserve Host and prevent direct access to the backend. Origin checks do not authenticate users. Settings and push recipients are shared across this server. Keep it private.
+
 ### Weekly quota chart behavior
 
 - The activity bars show hourly API-equivalent cost. The forecast chart below uses the percentage of the account's weekly quota consumed. The credit balance has its own chart and units.
@@ -202,12 +224,12 @@ Desktop validation: after `npm run build:ui`, run `npm test --prefix desktop` in
 
 The dashboard image runs as a non-root user with all Linux capabilities removed. Only the three required Codex sources are mounted read-only; the `.codex` root and `auth.json` are never mounted. A named volume preserves the derived snapshot and, when enabled, the reporting agent's device identity.
 
-### Build the 1.7.12 dashboard from source
+### Build the 1.8.0 dashboard from source
 
-From a checkout of the GitHub tag `v1.7.12`, build the dashboard for your machine:
+Build the development version from this checkout.
 
 ```sh
-docker build --target dashboard -t capitaine/codex-usage-dashboard:1.7.12 .
+docker build --target dashboard -t capitaine/codex-usage-dashboard:1.8.0 .
 ```
 
 ### Published dashboard image

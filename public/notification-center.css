@@ -1,0 +1,72 @@
+#notificationBell { position: relative; display: grid; place-items: center; }
+#notificationBell svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#notificationBell span { position: absolute; right: -5px; top: -6px; min-width: 17px; padding: 2px 4px; background: var(--accent); color: var(--on-accent); border-radius: 12px; font-size: 10px; }
+#notificationCenter { width: min(720px, 96vw); max-height: 92dvh; font-size: 14px; }
+#notificationCenter[open] { display: flex; flex-direction: column; }
+#notificationCenter :where(header,footer,nav,.nc-line,.nc-service,label,.nc-route) { display: flex; align-items: center; gap: 10px; }
+#notificationCenter header { padding: 20px 24px; flex-wrap: wrap; }
+#notificationCenter h2 { margin: 0 0 4px; font-size: 22px; }
+#notificationCenter header div { flex: 1; }
+#notificationCenter .icon-button { font-size: 20px; }
+#notificationCenter :where(small,time,.nc-hint,.nc-route,.nc-values,.nc-empty,.nc-service span) { color: var(--muted); font-size: 12px; }
+#notificationCenter nav { padding: 0 22px; gap: 22px; border-bottom: 1px solid var(--line); }
+#notificationCenter nav button, #notificationCenter .nc-link {
+  border: none; padding: 12px 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 13px;
+}
+#notificationCenter nav button { border-bottom: 2px solid transparent; font-weight: 650; }
+#notificationCenter nav button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#notificationCenter button:disabled { opacity: .44; cursor: default; }
+#notificationCenter button:enabled:hover { filter: brightness(1.2); }
+#notificationCenter .nc-content { height: min(540px, 60dvh); padding: 12px 24px 20px; overflow: auto; overscroll-behavior: contain; }
+#notificationCenter .nc-hint { margin: 0 0 12px; line-height: 1.6; }
+#notificationCenter details { border: 1px solid var(--line); margin-bottom: 10px; border-radius: 10px; }
+#notificationCenter summary { cursor: pointer; font-weight: 700; padding: 13px 15px; border-radius: 10px; background: var(--surface-raised); }
+#notificationCenter summary::marker { color: var(--accent); }
+#notificationCenter summary span { float: right; color: var(--accent); font-size: 12px; }
+#notificationCenter :is(.nc-rule,.nc-service,article) { padding: 14px 0; border-top: 1px solid var(--line); }
+#notificationCenter .nc-rule { margin: 0 15px; }
+#notificationCenter :is(article,.nc-service):first-child { border: 0; }
+#notificationCenter :is(.nc-line, .nc-route,.nc-service) { flex-wrap: wrap; }
+#notificationCenter .nc-route { gap: 6px 16px; margin: 6px 0 0 44px; }
+#notificationCenter label { gap: 7px; cursor: pointer; min-height: 24px; font-size: 13px; }
+#notificationCenter .nc-route label { font-size: 12px; }
+#notificationCenter .nc-values, #notificationCenter .nc-only { margin-left: auto; }
+#notificationCenter input { accent-color: var(--accent); margin: 0; cursor: pointer; }
+#notificationCenter input[role=switch] { appearance: none; background: var(--surface-high); border: 1px solid var(--line-strong); width: 36px; height: 20px; border-radius: 12px; flex: none; }
+#notificationCenter input[role=switch]::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); margin: 2px; }
+#notificationCenter input[role=switch]:checked { background: var(--accent); border-color: var(--accent); }
+#notificationCenter input[role=switch]:checked::after { background: var(--on-accent); transform: translateX(16px); }
+#notificationCenter :is(input[type=text],input[type=time],select) { border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface-raised); color: var(--text); padding: 6px 8px; cursor: text; }
+#notificationCenter input[type=text] { width: 114px; }
+#notificationCenter .nc-service div { flex: 1 1 180px; }
+#notificationCenter .nc-service span { margin-left: 10px; }
+#notificationCenter .nc-service small { display: block; margin-top: 6px; overflow-wrap: anywhere; }
+#notificationCenter .nc-prefs { display: grid; gap: 18px; padding: 12px 0; }
+#notificationCenter .nc-empty { text-align: center; padding: 12vh 0; }
+#notificationCenter article p { margin: 6px 0; }
+#notificationCenter footer { padding: 14px 24px; border-top: 1px solid var(--line); }
+#notificationCenter :is(.nc-ok, [role=status]) { color: var(--accent); }
+#notificationCenter [role=status] { margin-right: auto; font-size: 12px; }
+#notificationCenter .nc-error { color: var(--danger); }
+#notificationCenter .nc-rule:has([data-on]:not(:checked)) .nc-route { display: none; }
+#notificationCenter .nc-rule:has([data-on]:not(:checked)) .nc-line { color: var(--muted); }
+@media (max-width: 600px) {
+  #notificationCenter { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; border: 0; border-radius: 0; }
+  #notificationCenter .nc-content { height: auto; flex: 1; padding: 12px; }
+  #notificationCenter :is(header,footer) { padding: 12px; }
+  #notificationCenter footer { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  #notificationCenter h2 { font-size: 18px; }
+  #notificationCenter header label { order: 2; width: 100%; }
+  #notificationCenter nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; padding: 0 10px; }
+  #notificationCenter nav button { padding: 9px 0; }
+  #notificationCenter .nc-route { margin-left: 0; }
+  #notificationCenter .nc-only, #notificationCenter .nc-values { margin-left: 0; }
+  #notificationCenter .nc-values { flex-wrap: wrap; }
+  #notificationCenter .nc-rule { margin: 0 10px; }
+  #notificationCenter input[type=text] { width: 124px; font-size: 16px; }
+  .topbar .actions { gap: 4px; }
+}
+@media (max-width: 470px) {
+  .topbar .data-mode-switch { grid-column: 1 / -1; grid-row: auto; justify-self: center; }
+  .topbar .actions { grid-column: 1 / -1; justify-self: center; }
+}

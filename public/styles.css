@@ -200,8 +200,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .mobile-settings { display: none; align-items: center; justify-content: center; padding: 0; text-decoration: none; }
 .mobile-settings svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.periods { display: flex; align-items: flex-end; justify-self: end; gap: 4px; }
-body[data-page="projects"] .periods { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.periods { display: flex; align-items: flex-end; justify-self: end; gap: 4px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .periods button {
   padding: 8px 10px 10px;
   border: 0;
@@ -1186,7 +1185,17 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
 }
 
 @media (min-width: 1181px) {
-  body[data-page="projects"] .topbar { grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.5fr) max-content; }
+  body:not([data-page="settings"]):not([data-page="quota"]) .topbar { grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.5fr) max-content; }
+}
+
+@media (min-width: 1181px) and (max-width: 1599px) {
+  body:not([data-page="settings"]):not([data-page="quota"]) .topbar {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    row-gap: 4px;
+    padding-block: 6px;
+  }
+  .topbar .periods { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .topbar .periods button { padding-block: 5px; }
 }
 
 @media (max-width: 1180px) {
@@ -1197,7 +1206,7 @@ dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
 }
 
 @media (min-width: 1061px) and (max-width: 1180px) {
-  body[data-page="projects"] .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
 
 @media (max-width: 1060px) {

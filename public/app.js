@@ -1,3 +1,4 @@
+import { mountNotifications } from "./notification-ui.js";
 import { conversationTitle } from "./conversation-title.js";
 import { featuredRecapYear } from "./annual-recap-data.js";
 import { createAnnualRecapDialog, createAnnualRecapView, RECAP_I18N } from "./annual-recap-ui.js";
@@ -2687,6 +2688,7 @@ async function loadRuntimeCapabilities() {
 
 async function initializeDashboard() {
   await loadRuntimeCapabilities();
+  mountNotifications(state, runtimeCapabilities, t);
   applyTranslations();
   syncCustomRangeControls();
   if (location.hash.replace(/^#/, "") !== state.view) history.replaceState(null, "", `#${state.view}`);

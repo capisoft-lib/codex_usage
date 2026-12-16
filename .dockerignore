@@ -7,6 +7,10 @@ test
 *.log
 .env*
 auth.json
+notifications.json
+notifications.json.tmp
+mesh-notifications.json
+mesh-notifications.json.tmp
 Dockerfile*
 compose*.yaml
 sessions

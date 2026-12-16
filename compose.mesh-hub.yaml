@@ -13,6 +13,13 @@ services:
     ports:
       - "127.0.0.1:4318:4317"
     environment:
+      NOTIFY_TELEGRAM_TOKEN: ${NOTIFY_TELEGRAM_TOKEN:-}
+      NOTIFY_TELEGRAM_CHAT: ${NOTIFY_TELEGRAM_CHAT:-}
+      NOTIFY_RESEND_KEY: ${NOTIFY_RESEND_KEY:-}
+      NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-}
+      NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+      NOTIFY_PUSH_CONTACT: ${NOTIFY_PUSH_CONTACT:-}
+      NOTIFY_ORIGIN: ${NOTIFY_ORIGIN:-}
       DASHBOARD_MODE: hub
       MESH_ADMIN_TOKEN: ${MESH_ADMIN_TOKEN:?Définissez un jeton administrateur long et aléatoire}
       MESH_HUB_PATH: /app-cache/mesh-hub.json

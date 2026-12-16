@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog } from "electron";
+import { app, BrowserWindow, Menu, Notification, Tray, nativeImage, shell, dialog } from "electron";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,10 +67,25 @@ async function startOrReuseServer() {
   }
   serverProcess = spawn(process.execPath, [path.join(root, "server.mjs")], {
     cwd: root,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", CODEX_DESKTOP_HELPER: "1" },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", CODEX_DESKTOP_HELPER: "1", CODEX_DESKTOP_NOTIFICATIONS: Notification.isSupported() ? "1" : "0" },
     stdio: ["ignore", "inherit", "inherit", "ipc"], windowsHide: true,
   });
   serverProcess.on("message", (message) => {
+    if (message?.type === "notify") {
+      let reported = false;
+      const report = ok => {
+        if (!reported && serverProcess.connected) serverProcess.send({ type: "notification-result", id: message.id, ok });
+        reported = true;
+      };
+      try {
+        const { body, silent } = message.payload;
+        const notification = new Notification({ title: "Codex Usage", body, silent, icon: path.join(root, "public", "icon-192.png") });
+        notification.once("show", () => report(true));
+        notification.once("failed", () => report(false));
+        notification.once("click", () => { if (!quitting) openMiniWindow(); });
+        notification.show();
+      } catch { report(false); }
+    }
     if (message?.type === "open-mini-quota" && ready) openMiniWindow(message.preferences);
   });
   serverProcess.on("error", (error) => {
@@ -95,6 +110,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { if (ready) openMiniWindow(); });
   app.whenReady().then(async () => {
+    if (process.platform === "win32") app.setAppUserModelId("Codex.Usage.Dashboard");
     if (address.external) {
       remoteDashboard = await createRemoteDashboard({ baseUrl: address.baseUrl, miniFile, getMiniWindow: () => miniWindow });
       sources = ["local", "centralized"];

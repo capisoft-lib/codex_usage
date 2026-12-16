@@ -38,7 +38,7 @@ async function setup() {
   const env = { ...process.env, HOST: "127.0.0.1", PORT: String(port),
     CODEX_HOME: directory, CODEX_SOURCE_MODE: "scoped", CODEX_SESSIONS_PATH: path.join(directory, "sessions"),
     CODEX_ARCHIVED_SESSIONS_PATH: path.join(directory, "archived"), CODEX_SESSION_INDEX_PATH: path.join(directory, "index.jsonl"),
-    SNAPSHOT_PATH: path.join(directory, "snapshot.json"), MESH_HUB_URL: "", DASHBOARD_MODE: "local" };
+    NOTIFY_STATE_PATH: path.join(directory, "notifications.json"), SNAPSHOT_PATH: path.join(directory, "snapshot.json"), MESH_HUB_URL: "", DASHBOARD_MODE: "local" };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.CODEX_DESKTOP_HELPER;
   delete env.DASHBOARD_URL;
@@ -122,6 +122,21 @@ test("native window, preferences, network errors, reopen and owned-server shutdo
     assert.deepEqual(errors, []);
     await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
     await eventually(async () => (await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 0);
+    // Keep the native IPC path and simulate only the OS presentation.
+    const supported = await application.evaluate(({ Notification }) => {
+      if (!Notification.isSupported()) return false;
+      Notification.prototype.show = function () { this.emit("show"); };
+      return true;
+    });
+    if (supported) {
+      const result = await fetch(fixture.url + "/api/notifications", {
+        method: "POST", headers: { Origin: fixture.url, "X-Codex-Notifications": "1", "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test", channel: "desktop" }),
+      });
+      assert.equal(result.status, 200);
+      assert.equal((await result.json()).history[0].results.desktop, "sent");
+      console.log("Desktop notification IPC verified with no open window");
+    }
     await menuClick(application, "Open mini quota window");
     await eventually(async () => (await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 1);
     await closeApplication(application); closed = true;
