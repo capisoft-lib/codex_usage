@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v45-settings-tabs`;
+const CACHE_NAME = `${CACHE_PREFIX}v46-subscription-cost`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",
@@ -29,6 +29,7 @@ const SHELL_ASSETS = [
   "./mini.css",
   "./project-identity.js",
   "./project-allocation.js",
+  "./subscription-cost.js",
   "./pricing-catalog.js",
   "./pricing-ui.js",
   "./quota-forecast.js",

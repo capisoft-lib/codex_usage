@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
-import { ADDITIONAL_I18N, LOCALE_TAGS, THEME_I18N, TIME_FORMAT_I18N, SETTINGS_LAYOUT_I18N, GROUP_I18N, MIGRATION_I18N, QUOTA_CHANGE_I18N, CREDIT_BALANCE_I18N, PROJECT_QUOTA_I18N, resolveLanguage } from "../public/translations.js";
+import { ADDITIONAL_I18N, LOCALE_TAGS, THEME_I18N, TIME_FORMAT_I18N, SETTINGS_LAYOUT_I18N, GROUP_I18N, MIGRATION_I18N, QUOTA_CHANGE_I18N, CREDIT_BALANCE_I18N, PROJECT_QUOTA_I18N, SUBSCRIPTION_COST_I18N, resolveLanguage } from "../public/translations.js";
 import { PRICING_I18N } from "../public/pricing-ui.js";
 import { FORECAST_GOALS_I18N } from "../public/forecast-goals.js";
 import { RECAP_I18N } from "../public/annual-recap-ui.js";
@@ -64,7 +64,7 @@ test("fully translates every label used by the runtime", async () => {
     readFile(new URL("../public/index.html", import.meta.url), "utf8"),
     readFile(new URL("../public/forecast-goals.js", import.meta.url), "utf8"),
   ]);
-  const requiredKeys = [...new Set([...messageKeysIn(app), ...attributeKeysIn(html), ...messageKeysIn(goalsSource), ...Object.keys(FORECAST_GOALS_I18N.en), ...Object.keys(CREDIT_BALANCE_I18N.en), ...Object.keys(RECAP_I18N.en), ...dynamicKeys])].sort();
+  const requiredKeys = [...new Set([...messageKeysIn(app), ...attributeKeysIn(html), ...messageKeysIn(goalsSource), ...Object.keys(FORECAST_GOALS_I18N.en), ...Object.keys(CREDIT_BALANCE_I18N.en), ...Object.keys(RECAP_I18N.en), ...Object.keys(SUBSCRIPTION_COST_I18N.en), ...dynamicKeys])].sort();
   const englishBody = app.match(/\r?\n  en: \{([\s\S]*?)\r?\n  \},\r?\n  de:/)?.[1];
   assert.ok(englishBody, "English reference catalogue not found");
   const settingsBody = app.match(/const PROJECT_SETTINGS_I18N = (\{[\s\S]*?\r?\n\});/)?.[1];
@@ -81,10 +81,10 @@ test("fully translates every label used by the runtime", async () => {
       }
     }
   }
-  const english = { ...vm.runInNewContext(`({${englishBody}\n})`), ...PRICING_I18N.en, ...THEME_I18N.en, ...TIME_FORMAT_I18N.en, ...SETTINGS_LAYOUT_I18N.en, ...MIGRATION_I18N.en, ...QUOTA_CHANGE_I18N.en, ...GROUP_I18N.en, ...settings.en, ...projectRows.en, ...FORECAST_GOALS_I18N.en, ...CREDIT_BALANCE_I18N.en, ...PROJECT_QUOTA_I18N.en, ...RECAP_I18N.en };
+  const english = { ...vm.runInNewContext(`({${englishBody}\n})`), ...PRICING_I18N.en, ...THEME_I18N.en, ...TIME_FORMAT_I18N.en, ...SETTINGS_LAYOUT_I18N.en, ...MIGRATION_I18N.en, ...QUOTA_CHANGE_I18N.en, ...GROUP_I18N.en, ...settings.en, ...projectRows.en, ...FORECAST_GOALS_I18N.en, ...CREDIT_BALANCE_I18N.en, ...PROJECT_QUOTA_I18N.en, ...RECAP_I18N.en, ...SUBSCRIPTION_COST_I18N.en };
 
   for (const [language, baseMessages] of Object.entries(ADDITIONAL_I18N)) {
-    const messages = { ...baseMessages, ...PRICING_I18N[language], ...THEME_I18N[language], ...TIME_FORMAT_I18N[language], ...SETTINGS_LAYOUT_I18N[language], ...MIGRATION_I18N[language], ...QUOTA_CHANGE_I18N[language], ...GROUP_I18N[language], ...settings[language], ...projectRows[language], ...FORECAST_GOALS_I18N[language], ...CREDIT_BALANCE_I18N[language], ...PROJECT_QUOTA_I18N[language], ...RECAP_I18N[language] };
+    const messages = { ...baseMessages, ...PRICING_I18N[language], ...THEME_I18N[language], ...TIME_FORMAT_I18N[language], ...SETTINGS_LAYOUT_I18N[language], ...MIGRATION_I18N[language], ...QUOTA_CHANGE_I18N[language], ...GROUP_I18N[language], ...settings[language], ...projectRows[language], ...FORECAST_GOALS_I18N[language], ...CREDIT_BALANCE_I18N[language], ...PROJECT_QUOTA_I18N[language], ...RECAP_I18N[language], ...SUBSCRIPTION_COST_I18N[language] };
     const missing = requiredKeys.filter((key) => !Object.hasOwn(messages, key));
     assert.deepEqual(missing, [], `${language} is missing runtime translations`);
     for (const key of requiredKeys) {

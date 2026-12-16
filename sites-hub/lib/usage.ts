@@ -18,7 +18,9 @@ export async function quotaMetadataForOwner(ownerId: string, includeFirstSession
 export function quotaMetadataQuery(database: D1Database, ownerId: string, includeFirstSession: boolean, includeQuotaHistory: boolean, includeCurrentObservations: boolean) {
   const statements = [
     database.prepare(`SELECT id, alias, enrolled_at, last_seen, revoked_at, privacy_json,
-      ${includeQuotaHistory ? 'short_quota_json, quota_json, quota_history_json' : `CASE WHEN json_valid(short_quota_json) THEN json_remove(short_quota_json,'$.observations') END AS short_quota_json, CASE WHEN json_valid(quota_json) THEN ${includeCurrentObservations ? 'quota_json' : "json_remove(quota_json,'$.observations')"} END AS quota_json, NULL AS quota_history_json`},
+      CASE WHEN json_valid(short_quota_json) THEN ${includeQuotaHistory ? 'short_quota_json' : "json_remove(short_quota_json,'$.observations')"} END AS short_quota_json,
+      CASE WHEN json_valid(quota_json) THEN ${includeQuotaHistory || includeCurrentObservations ? 'quota_json' : "json_remove(quota_json,'$.observations')"} END AS quota_json,
+      ${includeQuotaHistory ? "CASE WHEN json_valid(quota_history_json) THEN CASE WHEN json_type(quota_history_json)='array' THEN quota_history_json END END" : 'NULL'} AS quota_history_json,
       analyzer_version, last_generated_at, last_payload_hash FROM mesh_nodes WHERE owner_id = ? ORDER BY alias`).bind(ownerId),
     database.prepare(`SELECT COUNT(*) AS total${includeFirstSession ? ", MIN(s.started_at) AS first_session_at" : ""} FROM mesh_sessions s JOIN mesh_nodes n ON n.id = s.node_id WHERE n.owner_id = ? AND n.revoked_at IS NULL`).bind(ownerId),
     database.prepare("SELECT theme FROM dashboard_preferences WHERE owner_id = ?").bind(ownerId),

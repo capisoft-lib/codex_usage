@@ -184,12 +184,26 @@ test("page API aggregates bounded batches, isolates owners, paginates and loads 
     assert.equal(database.prepare("SELECT invalid_call_dates FROM mesh_sessions WHERE session_id='new'").get().invalid_call_dates,0);
     const plan=database.prepare("EXPLAIN QUERY PLAN SELECT session_id FROM mesh_sessions WHERE node_id=? AND last_call_day>=julianday(?) AND first_call_day<=julianday(?)").all('a',start,now);
     assert.ok(plan.some(row=>row.detail.includes('USING INDEX mesh_sessions_node_call_range')));
+    const billingStart = new Date(start);
+    billingStart.setUTCHours(0,0,0,0);
+    const metered = { ...quota, startsAt:billingStart.toISOString(), planType:"pro",
+      resetsAt:new Date(+billingStart + 7 * 86400000).toISOString() };
+    database.prepare("UPDATE mesh_nodes SET quota_json=?, quota_history_json=? WHERE id='a'").run(JSON.stringify(metered), JSON.stringify([metered]));
+    const subscriptionQuery = {view:"projects", start:instant(-10), end:instant(-2), billingDay:billingStart.getUTCDate(), billingTimeZone:"UTC"};
+    const measured = await route.GET(request(subscriptionQuery));
+    assert.equal(measured.status,200);
+    const subscription = (await measured.json()).pageData.subscription;
+    // The full 75 points remain in the denominator even though the date filter
+    // starts after the preceding 74-point account reading.
+    assert.equal(subscription.projects["github:https://github.com/example/alpha"].shares.pro,1 / 75);
+    assert.equal(subscription.projects["github:https://github.com/example/alpha"].provisional,true);
     database.prepare("UPDATE mesh_nodes SET quota_history_json='broken-history', quota_json='broken-quota' WHERE id='a'").run();
     const resilient=await route.GET(request({...query,view:'projects'}));
     assert.equal(resilient.status,200,'Projects must not depend on parsing quota data');
     const available=await resilient.json();
     assert.ok(available.pageData.projects.length>0);
     assert.equal(available.pageData.projectQuota,null);
+    assert.deepEqual(available.pageData.subscription.projects,{});
 
   } finally {
     database.close();

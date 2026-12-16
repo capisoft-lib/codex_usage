@@ -303,12 +303,18 @@
                   <h2 id="settingsSubscriptionHeading" data-i18n="subscription.title">Abonnement mensuel</h2>
                   <span id="subscriptionPlan" class="quota-badge"></span>
                 </div>
-                <label for="subscriptionAmount" data-i18n="subscription.amount">Montant mensuel (USD)</label>
                 <div class="subscription-controls">
-                  <input id="subscriptionAmount" type="number" min="0" step="0.01" inputmode="decimal">
+                  <label>
+                    <span data-i18n="subscription.amount">Montant mensuel (USD)</span>
+                    <input id="subscriptionAmount" type="number" min="0" step="0.01" inputmode="decimal">
+                  </label>
+                  <label>
+                    <span data-i18n="subscription.billingDay">Jour de renouvellement</span>
+                    <input id="subscriptionBillingDay" type="number" min="1" max="31" step="1" inputmode="numeric" required aria-describedby="subscriptionBillingHint">
+                  </label>
                   <button type="submit" class="primary-button" data-i18n="pricing.save">Enregistrer</button>
                 </div>
-                <p id="subscriptionWeeklyBase" class="dialog-copy">Base hebdomadaire = montant mensuel × 12 ÷ 52.</p>
+                <p id="subscriptionBillingHint" class="dialog-copy" data-i18n="subscription.billingHint">Utilisez le jour de votre facture. Pour les mois plus courts, le cycle démarre le dernier jour du mois.</p>
                 <p id="subscriptionStatus" class="kpi-meta" role="status" aria-live="polite"></p>
               </form>
             </div>

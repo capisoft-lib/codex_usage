@@ -580,7 +580,7 @@ Pricing references: [ChatGPT Codex plans and credits](https://learn.chatgpt.com/
 
 The main dollar amount is theoretical API-equivalent cost, not a bill or the subscription price. Observed cache writes are included with their dated rates. Tool fees and unobserved charges remain excluded. Analyzer v8 preserves optional cache-write counters; deploy the receiving hub before updating reporting agents.
 
-Within the current weekly window, project cards compare account quota readings around the selected activity. A rise is attributed when the project is the only recorded activity in every interval where the account counter increased. Shared intervals or missing activity leave the rise at account level. Flat whole-percent readings below saturation show less than 1% at the reporting resolution. The approximate subscription proration uses the attributable percent of the configured weekly base (monthly amount × 12 ÷ 52). Flat readings show the one-point cost threshold. Account readings may lag and cannot identify activity outside the dashboard. Codex credits and API prices are tariff equivalents.
+Project rows show estimated subscription cost alongside the API equivalent. Set your monthly amount and billing renewal day in Settings → Costs. Each billing cycle apportions the fee by measured subscription quota consumed, including usage after scheduled, banked and automatic resets. Receiving a banked reset does not change the estimate. The date selection shows the matching share of each cycle, and the current cycle remains provisional. Shared activity and increases without a matching project remain unallocated. Account readings can lag, and periods with insufficient quota or pricing data show a dash.
 
 ## Privacy and security
 

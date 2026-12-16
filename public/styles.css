@@ -884,13 +884,18 @@ body[data-page="quota"] .cost-chart.is-hourly .chart-column:first-child label { 
   box-shadow: inset 3px 0 0 var(--accent-active);
 }
 .project-name { overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.project-value { display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 750; white-space: nowrap; }
+.project-prices { grid-column: 2; grid-row: 1 / span 2; display: grid; align-content: start; gap: 3px; }
+.project-value { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 750; white-space: nowrap; }
 .project-value-label { color: var(--muted); font-size: 10px; font-weight: 500; }
-.project-meta { grid-column: 1 / -1; color: var(--subtle); font-size: 10px; font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; }
+.project-meta { grid-column: 1; color: var(--subtle); font-size: 10px; font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; overflow-wrap: anywhere; }
+.project-unallocated { margin: 6px 10px 0; color: var(--muted); font-size: 12px; text-align: right; }
+.project-unallocated strong { margin-inline-start: 4px; }
 .project-allocation { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .project-weekly { color: var(--accent); font-weight: 650; }
 .project-subscription { color: var(--muted); }
-.subscription-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.subscription-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.subscription-controls label { display: grid; gap: 5px; }
+.subscription-controls #subscriptionBillingDay { width: 7em; }
 .subscription-controls input { width: 160px; max-width: 100%; height: 38px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--text); }
 .subscription-controls input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .project-bar { grid-column: 1 / -1; height: 6px; align-self: center; background: var(--surface-high); }

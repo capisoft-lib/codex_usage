@@ -209,7 +209,7 @@ async function routeApi(request, response, url) {
     let builder;
     try { builder = createPageData(safeMetadata, raw); } catch { sendJson(response, 400, { error: "Filtres invalides." }); return true; }
     const q = builder.query;
-    const etag = `"${createHash("sha256").update(JSON.stringify([source, data.generatedAt, data.analyzerVersion, data.revision, raw, builder.weekly, q.pricingCompact ? PRICING_CATALOG_VERSION : null, q.view === 'statistics' ? q.end : null])).digest("hex")}"`;
+    const etag = `"${createHash("sha256").update(JSON.stringify([source, data.generatedAt, data.analyzerVersion, data.revision, raw, builder.weekly, builder.billingCycleStart, q.pricingCompact ? PRICING_CATALOG_VERSION : null, q.view === 'statistics' ? q.end : null])).digest("hex")}"`;
     response.setHeader("ETag", etag);
     response.setHeader("Cache-Control", "private, no-cache");
     const unchanged = matchesQuotaEtag(request.headers["if-none-match"], etag);
@@ -229,7 +229,7 @@ async function routeApi(request, response, url) {
           const filters = await readFilters(database,LOCAL_OWNER);
           for(const cwd of filters.folders) builder.add({cwd,models:filters.models,calls:[],turns:[]});
         }
-        if (builder.weekly) await readSessionSlices(database,LOCAL_OWNER,new Date(builder.weekly.scanFrom).toISOString(),new Date(builder.weekly.scanTo).toISOString(),false,null,row => {
+        if (builder.projectActivity) await readSessionSlices(database,LOCAL_OWNER,new Date(builder.projectActivity.scanFrom).toISOString(),new Date(builder.projectActivity.scanTo).toISOString(),false,null,row => {
           let session = JSON.parse(row.snapshot_json);
           if(meshHub) session = {...session,id:`${row.node_id}:${row.session_id}`,sourceSessionId:row.session_id,nodeId:row.node_id};
           builder.addWeekly({...toPublicUsage({sessions:[session]}).sessions[0], _callTimes:session._callTimes});
