@@ -333,7 +333,7 @@ body[data-page="settings"] .periods { display: none; }
   white-space: nowrap;
 }
 .panel-link:hover { color: var(--accent); }
-.panel-toolbar { padding: 0 16px 12px; }
+.panel-toolbar { padding: 14px 16px 6px; }
 .panel-toolbar input[type="search"] { width: 100%; }
 .projects-layout {
   display: grid;
@@ -475,6 +475,7 @@ h1 { margin: 0; }
   border-radius: 12px;
   background: var(--line);
 }
+.cost-breakdown + .cost-caption { margin-top: 12px; }
 .cost-part { padding: 12px 13px; background: color-mix(in srgb, var(--bg) 72%, transparent); }
 .cost-part span, .cost-part strong { display: block; }
 .cost-part span {
