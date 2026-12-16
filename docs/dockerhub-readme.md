@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard.
 
-[**Stable release 1.8.2**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.2) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.8.3**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.3) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ## Donate
 
@@ -22,9 +22,16 @@ If you like this project and want to support its ongoing development, you can [b
 - project, model, period, usage, and conversation filters;
 - nine interface languages.
 
-## New in 1.8.2
+## New in 1.8.3
 
-Project lists show **Subscription Price** under **API Cost**. Enter the monthly fee and renewal day in **Settings → Costs**. The estimate uses quota consumption across billing cycles and includes usage after free banked or automatic resets. The date filter shows the portion attributable to the selected dates.
+- Speed up Projects and Conversations over long date ranges by reusing daily usage totals. Full session history stays available.
+- Sort Conversations by subscription price or API cost across all matching pages. Both sorts use unrounded amounts and keep unavailable prices last.
+- Reduce the data read for search and calculate API prices only after filtering the results.
+- Ship smaller Docker runtimes for both the dashboard and the headless collector. Both start Node directly and omit BusyBox and the shell. Use `docker exec <container> node --version` for a runtime check.
+
+## Included from 1.8.2
+
+Project lists show **Subscription Price** under **API Cost**. Enter the monthly fee and renewal day in **Settings → Costs**. The estimate uses recorded token usage across billing cycles and includes usage after free banked or automatic resets. The date filter shows the portion attributable to the selected dates.
 
 ## Included from 1.8.0
 
@@ -90,21 +97,21 @@ Restore historical usage from Codex's compressed `.jsonl.zst` archives without e
 
 The public image supports Linux AMD64 and ARM64 and runs as a non-root user:
 
-Use `1.8.2` or `latest` for the dashboard and `1.8.2-agent` or `agent` for the headless collector. The `1.8.1` and `1.8.1-agent` tags are available for rollback.
+Use `1.8.3` or `latest` for the dashboard and `1.8.3-agent` or `agent` for the headless collector. The `1.8.2` and `1.8.2-agent` tags are available for rollback.
 
 ```text
-capitaine/codex-usage-dashboard:1.8.2
+capitaine/codex-usage-dashboard:1.8.3
 ```
 
 ```bash
-docker pull capitaine/codex-usage-dashboard:1.8.2
+docker pull capitaine/codex-usage-dashboard:1.8.3
 docker compose up -d
 ```
 
 Inspect the published multi-platform manifest and digest:
 
 ```text
-docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.8.2
+docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.8.3
 ```
 
 The published manifests include SBOM and provenance attestations. See the [full README](https://github.com/capisoft-lib/codex_usage#readme) for scoped read-only mounts, PowerShell/macOS/Linux commands, Compose configuration, and hardened deployment examples.

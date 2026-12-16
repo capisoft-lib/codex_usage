@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard hosted with OpenAI Sites or on your own server.
 
-[**Stable release 1.8.2**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.2) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.8.3**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.3) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard) · [AGPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ![Local Usage dashboard showing API-equivalent cost, Codex credits, activity and a project breakdown](docs/screenshots/overview.png)
 
@@ -224,22 +224,22 @@ Desktop validation: after `npm run build:ui`, run `npm test --prefix desktop` in
 
 The dashboard image runs as a non-root user with all Linux capabilities removed. Only the three required Codex sources are mounted read-only; the `.codex` root and `auth.json` are never mounted. A named volume preserves the derived snapshot and, when enabled, the reporting agent's device identity.
 
-### Build the 1.8.2 dashboard from source
+### Build the 1.8.3 dashboard from source
 
 Build the dashboard image from this checkout.
 
 ```sh
-docker build --target dashboard -t capitaine/codex-usage-dashboard:1.8.2 .
+docker build --target dashboard -t capitaine/codex-usage-dashboard:1.8.3 .
 ```
 
 ### Published dashboard image
 
-Docker Hub publishes the dashboard and headless collector for Linux AMD64 and ARM64.
+Docker Hub publishes the dashboard and headless collector for Linux AMD64 and ARM64. Starting with 1.8.3, both containers launch Node directly and omit BusyBox and the shell. Use `docker logs <container>` and `docker exec <container> node --version` for diagnostics. Custom commands must invoke an executable directly.
 
 ```text
-capitaine/codex-usage-dashboard:1.8.2
+capitaine/codex-usage-dashboard:1.8.3
 capitaine/codex-usage-dashboard:latest
-capitaine/codex-usage-dashboard:1.8.2-agent
+capitaine/codex-usage-dashboard:1.8.3-agent
 capitaine/codex-usage-dashboard:agent
 ```
 
