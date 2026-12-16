@@ -2,6 +2,7 @@ import { languages } from "./notification-rules.js";
 
 // One column per supported dashboard locale, in languages order.
 const strings = {
+  testMessage: "{channel} test at {time}. Your quota alerts will appear here.|Test {channel} de {time}. Tes alertes de quota s’afficheront ici.|Test für {channel} um {time}. Hier erscheinen deine Kontingentwarnungen.|Prueba de {channel} a las {time}. Aquí verás tus alertas de cuota.|Test {channel} delle {time}. Qui vedrai gli avvisi sulla quota.|Teste de {channel} às {time}. Os teus alertas de quota aparecerão aqui.|{time} の{channel}テストです。利用上限の通知はここに表示されます。|Тест канала «{channel}» в {time}. Здесь будут появляться уведомления о квотах.|{time} 的{channel}测试。配额提醒将在这里显示。",
   pushAccepted: "Accepted by push service|Accepté par le service push|Vom Push-Dienst angenommen|Aceptado por el servicio push|Accettato dal servizio push|Aceite pelo serviço push|プッシュサービスが受理|Принято службой push|推送服务已接受",
   pushShown: "Display accepted by browser|Affichage accepté par le navigateur|Anzeige vom Browser akzeptiert|El navegador aceptó mostrarla|Visualizzazione accettata dal browser|Apresentação aceite pelo navegador|ブラウザが表示を受け付けました|Браузер принял запрос на показ|浏览器已接受显示请求",
   pushBlocked: "Received, browser display failed|Reçu, échec d’affichage dans le navigateur|Empfangen, Anzeige im Browser fehlgeschlagen|Recibido, error al mostrar en el navegador|Ricevuto, visualizzazione non riuscita|Recebida, falha ao mostrar no navegador|受信済み、ブラウザで表示できません|Получено, ошибка показа в браузере|已收到，浏览器显示失败",
@@ -75,8 +76,13 @@ export function ruleTitle(lang, rule) {
   const [group, kind] = rule.split(".");
   return tr(lang, group === "bank" && kind === "before" ? "expires" : kind);
 }
+export const eventTitle = event => event.rule === "test" ? "Codex Usage Dashboard" : "Codex Usage";
+
 export function eventText(event, lang, timeZone) {
-  if (event.rule === "test") return "Codex Usage · " + tr(lang, "test");
+  if (event.rule === "test") {
+    const time = new Intl.DateTimeFormat(lang, { timeZone, timeStyle: "medium" }).format(event.at);
+    return tr(lang, "testMessage").replace("{channel}", tr(lang, event.channels[0])).replace("{time}", time);
+  }
   const group = event.rule.split(".")[0];
   const parts = [tr(lang, group), ruleTitle(lang, event.rule)];
   if (event.group) parts.push(tr(lang, event.group));

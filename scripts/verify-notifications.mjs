@@ -42,7 +42,7 @@ try {
     window.deliveries = [];
     // Exercise the real HTTP claim and acknowledgement without notifying a real device.
     Object.defineProperty(Notification, "permission", { get: () => "granted" });
-    ServiceWorkerRegistration.prototype.showNotification = async (_, options) => window.deliveries.push(options);
+    ServiceWorkerRegistration.prototype.showNotification = async (title, options) => window.deliveries.push({ title, ...options });
   });
   await page.goto(base + "/#settings");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -73,6 +73,9 @@ try {
   await dialog.locator("[data-test=browser]").click();
   await dialog.getByText("Envoyé", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.deliveries.length), 1);
+  const localTest = await page.evaluate(() => window.deliveries[0]);
+  assert.equal(localTest.title, "Codex Usage Dashboard");
+  assert.match(localTest.body, /Test Navigateur de \d\d:\d\d:\d\d/);
   assert.equal(await page.textContent("#notificationBell span"), "1");
   await page.keyboard.press("Escape");
   await page.click("#notificationBell");

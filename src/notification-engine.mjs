@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { checkedSettings, defaults, evaluate, channels } from "../public/notification-rules.js";
-import { eventText } from "../public/notification-text.js";
+import { eventText, eventTitle } from "../public/notification-text.js";
 import { subscription, publicKey, createPushKey } from "./web-push.mjs";
 
 const fingerprint = endpoint => createHash("sha256").update(endpoint).digest("hex");
@@ -31,7 +31,7 @@ export function createNotificationEngine({ initial, persist, sources, getData, t
     await persist(state);
     for (const e of events) {
       const { language, zone, sound } = state.settings;
-      const payload = { body: eventText(e, language, zone), silent: !sound, tag: e.id };
+      const payload = { title: eventTitle(e), body: eventText(e, language, zone), silent: !sound, tag: e.id };
       if (e.rule === "test" && e.channels.includes("push")) payload.testReceipt = true;
       await Promise.all(e.channels.filter(c => c !== "browser").map(async c => {
         try { e.results[c] = await transport.send(c, payload, state) ? "sent" : "failed"; }

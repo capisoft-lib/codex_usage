@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { defaults, checkedSettings, evaluate, isQuiet, languages, groups } from "../public/notification-rules.js";
-import { ruleTitle, eventText } from "../public/notification-text.js";
+import { ruleTitle, eventText, eventTitle } from "../public/notification-text.js";
 import { notificationService, allowedOrigin } from "../src/notification-service.mjs";
 import { normalizeAccountQuotas, applyAccountQuotas } from "../src/account-quota.mjs";
 import { createPushKey, pushRequest, subscription } from "../src/web-push.mjs";
@@ -14,6 +14,19 @@ import { delivery } from "../src/notification-delivery.mjs";
 const min = 60000;
 const start = Date.parse("2026-12-26T05:18:31Z");
 const iso = at => new Date(at).toISOString();
+test("test messages identify the channel and use the event time in the selected zone", () => {
+  const event = { rule: "test", at: start, channels: ["push"] };
+  assert.equal(eventTitle(event), "Codex Usage Dashboard");
+  assert.equal(eventTitle({ rule: "bank.before" }), "Codex Usage");
+  assert.equal(eventText(event, "fr", "Europe/Paris"), "Test Web Push de 06:18:31. Tes alertes de quota s’afficheront ici.");
+  assert.match(eventText({ ...event, channels: ["browser"] }, "fr", "UTC"), /Navigateur de 05:18:31/);
+  for (const lang of languages) {
+    const body = eventText(event, lang, "UTC");
+    assert.match(body, /Web Push/);
+    assert.doesNotMatch(body, /[{}]|undefined/);
+    assert.notEqual(body, eventText({ ...event, at: start + 1000 }, lang, "UTC"));
+  }
+});
 const active = () => ({ ...defaults(), enabled: true, zone: "Europe/Paris", language: "fr" });
 const bank = (time, count, end = start + 60 * min) => ({ weeklyQuota: { resetDeadlinesObservedAt: iso(time),
   resetDeadlines: count == null ? null : count ? [{ expiresAt: iso(end), count }] : [] } });

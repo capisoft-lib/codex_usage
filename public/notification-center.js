@@ -1,5 +1,5 @@
 import { checkedSettings, defaults, evaluate } from "./notification-rules.js";
-import { eventText } from "./notification-text.js";
+import { eventText, eventTitle } from "./notification-text.js";
 
 const browserReady = () => globalThis.Notification?.permission === "granted";
 const canPush = () => "serviceWorker" in navigator && "PushManager" in globalThis && "Notification" in globalThis;
@@ -92,8 +92,8 @@ async function notify(event, settings) {
   const options = { body: eventText(event, settings.language, settings.zone), silent: !settings.sound,
     icon: "./icon-192.png", tag: event.id };
   const registration = await navigator.serviceWorker?.getRegistration();
-  if (registration?.active && registration.showNotification) await registration.showNotification("Codex Usage", options);
-  else new Notification("Codex Usage", options);
+  if (registration?.active && registration.showNotification) await registration.showNotification(eventTitle(event), options);
+  else new Notification(eventTitle(event), options);
   return true;
 }
 

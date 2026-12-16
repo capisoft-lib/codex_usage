@@ -78,8 +78,8 @@ async function startOrReuseServer() {
         reported = true;
       };
       try {
-        const { body, silent } = message.payload;
-        const notification = new Notification({ title: "Codex Usage", body, silent, icon: path.join(root, "public", "icon-192.png") });
+        const { title = "Codex Usage", body, silent } = message.payload;
+        const notification = new Notification({ title, body, silent, icon: path.join(root, "public", "icon-192.png") });
         notification.once("show", () => report(true));
         notification.once("failed", () => report(false));
         notification.once("click", () => { if (!quitting) openMiniWindow(); });

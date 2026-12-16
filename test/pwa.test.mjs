@@ -102,7 +102,8 @@ test("scopes offline caching to the static dashboard shell", async () => {
 test("push test acknowledges browser display separately without sharing content or duplicating notifications", async () => {
   const requests = [];
   let calls = 0;
-  const worker = await workerHarness(undefined, { showNotification: async () => {
+  const worker = await workerHarness(undefined, { showNotification: async title => {
+    assert.equal(title, calls === 0 ? "Codex Usage" : "Codex Usage Dashboard");
     if (++calls === 3) throw new Error("display refused");
   } });
   worker.setFetch(async (url, opts) => {
@@ -114,6 +115,7 @@ test("push test acknowledges browser display separately without sharing content 
   await worker.lifecycle("push", { json: () => payload });
   assert.equal(requests.length, 0);
   payload.testReceipt = true;
+  payload.title = "Codex Usage Dashboard";
   await worker.lifecycle("push", { json: () => payload });
   await assert.rejects(worker.lifecycle("push", { json: () => payload }), /display refused/);
   assert.equal(calls, 3);

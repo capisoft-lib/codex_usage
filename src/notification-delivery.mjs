@@ -17,7 +17,7 @@ export function delivery({ env = process.env, fetchImpl = fetch, desktop } = {})
     }
     if (channel === "email") {
       const response = await post("https://api.resend.com/emails", json({
-        from, to: [to], subject: "Codex Usage · " + payload.body.split(" · ")[0], text: payload.body,
+        from, to: [to], subject: (payload.title || "Codex Usage") + " · " + payload.body.split(" · ")[0], text: payload.body,
       }, { Authorization: "Bearer " + apiKey }));
       return response.ok;
     }

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "codex-usage-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v33-push-receipt`;
+const CACHE_NAME = `${CACHE_PREFIX}v34-test-message`;
 const SHELL_ASSETS = [
   "./annual-recap-data.js",
   "./annual-recap-ui.js",
@@ -71,10 +71,10 @@ async function reportTest(id, shown) {
 }
 
 async function receivePush(data) {
-  const { body, silent, tag, testReceipt } = data.json();
+  const { title = "Codex Usage", body, silent, tag, testReceipt } = data.json();
   let shown = false;
   try {
-    await self.registration.showNotification("Codex Usage", { body, silent, tag, icon: "./icon-192.png" });
+    await self.registration.showNotification(title, { body, silent, tag, icon: "./icon-192.png" });
     shown = true;
   } finally {
     // Test only. The browser accepting the display request does not prove a human saw it.

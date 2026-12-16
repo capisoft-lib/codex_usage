@@ -48,6 +48,8 @@ test("closed-tab notifications: private Worker, D1, cron, encrypted push, read r
   const { settings, pushKey, version } = await req({ action: "prepare" });
   assert.equal(pushKey.length, 87);
   settings.enabled = true;
+  settings.language = "fr";
+  settings.zone = "Europe/Paris";
   settings.rules["bank.before"].channels = ["push"];
   const ua = createECDH("prime256v1");
   const user = ua.generateKeys();
@@ -94,6 +96,9 @@ test("closed-tab notifications: private Worker, D1, cron, encrypted push, read r
   assert.equal(clear.at(-1), 2);
   const payload = JSON.parse(clear.subarray(0, -1));
   assert.equal(payload.tag, testPush.id);
+  assert.equal(payload.title, "Codex Usage Dashboard");
+  const time = new Intl.DateTimeFormat("fr", { timeZone: settings.zone, timeStyle: "medium" }).format(testPush.at);
+  assert.equal(payload.body, `Test Web Push de ${time}. Tes alertes de quota s’afficheront ici.`);
   assert.equal(payload.testReceipt, true);
   receipt.id = payload.tag;
   assert.equal((await call(receipt, "another")).status, 400);
