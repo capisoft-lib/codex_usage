@@ -34,8 +34,8 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
-  const mountedController = useRef<AbortController | null>(null);
-  const load = useCallback(async (signal = mountedController.current?.signal) => {
+  const mountedControllerRef = useRef<AbortController | null>(null);
+  const load = useCallback(async (signal = mountedControllerRef.current?.signal) => {
     try {
       const response = await fetchUsage("/api/mesh/summary", { cache: "no-store", signal });
       if (!response.ok) throw new Error("Les données Mesh ne sont pas disponibles. Réessayez.");
@@ -53,7 +53,7 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
   }, [load]);
   useEffect(() => {
     const controller = new AbortController();
-    mountedController.current = controller;
+    mountedControllerRef.current = controller;
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
@@ -105,7 +105,7 @@ export default function MeshDashboard({ displayName, signOutPath }: { displayNam
     if (!enrollment || Date.parse(enrollment.expiresAt) <= Date.now()) { setEnrollment(null); return; }
     setCopied(false);
     try {
-      if (!(await enrollmentActive(enrollment.code, mountedController.current?.signal)) || Date.parse(enrollment.expiresAt) <= Date.now()) {
+      if (!(await enrollmentActive(enrollment.code, mountedControllerRef.current?.signal)) || Date.parse(enrollment.expiresAt) <= Date.now()) {
         setEnrollment(null);
         setError("Le code est utilisé ou expiré. Créez une nouvelle commande.");
         return;

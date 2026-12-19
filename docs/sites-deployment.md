@@ -36,7 +36,7 @@ Before publishing, confirm that:
 
 1. the repository is cloned and the intended branch or commit is checked out;
 2. Sites is available for the current account and workspace in the desktop app or ChatGPT on the web;
-3. Node.js 22.13 or newer is available if local verification is required;
+3. Node.js 22.19 or newer is available if local verification is required;
 4. the person deploying owns the private Site or is explicitly allowed to manage it;
 5. secret values are available through an approved secret manager or Sites settings, never through committed files or chat attachments.
 

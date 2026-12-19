@@ -147,7 +147,7 @@ Local mode is always the default. Nothing is sent to a hub unless `MESH_HUB_URL`
 
 - [Node.js](https://nodejs.org/) 22.15 or newer for the local dashboard/agent, or [Docker](https://www.docker.com/);
 - a local Codex installation with session files under the Codex home directory;
-- Node.js 22.13 or newer when developing or testing `sites-hub/` locally.
+- Node.js 22.19 or newer when developing or testing `sites-hub/` locally.
 
 The root application has no npm runtime dependencies. Windows, macOS, and Linux are supported anywhere Node.js or Docker can access the user's Codex data directory.
 

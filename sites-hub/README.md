@@ -18,7 +18,7 @@ same route with `GET` remains protected by the Sites ChatGPT identity headers.
 
 ## Prerequisites
 
-- Node.js `>=22.13.0`
+- Node.js `>=22.19.0`
 
 ## Quick Start
 
