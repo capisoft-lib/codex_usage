@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.6 — 2026-12-19
+
+- Show the always-on-top launch command and setup guide under the mini quota button in Settings whenever it opens a browser popup. Hosted dashboards include their address in the command. The hint is available in all nine languages. [#37](https://github.com/capisoft-lib/codex_usage/issues/37)
+
 ## 1.8.5 — 2026-12-19
 
 - Update the optional desktop helper to Electron 45.8.2 and Playwright 1.66.1.

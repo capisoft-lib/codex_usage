@@ -39,6 +39,7 @@ const server = createServer(async (request, response) => {
     if (url.pathname.startsWith("/api/")) {
       let body;
       if (url.pathname === "/api/capabilities") body = { apiVersion: 1, runtime: "local", sources: ["local"], defaultSource: "local", canRefresh: true };
+      else if (url.pathname === "/api/statistics/seen") body = { seen: false, available: false };
       else if (url.pathname === "/api/page") body = createPageData(data, url.searchParams.get("query")).finish();
       else if (url.pathname === "/api/quota" && url.searchParams.has("detail")) {
         const detail = createQuotaDetail(data, url.searchParams.get("period"), fixtureNow);
@@ -261,6 +262,25 @@ try {
   await page.goto(`${base}/#overview`);
   await checkBarTooltips("#costChart", "bars-overview.png");
   checks.push("Bar tooltips stay inside both charts at the edges and center with pointer and keyboard");
+  await page.goto(`${base}/#settings`);
+  const hint = page.locator("#miniQuotaDesktopHint");
+  await hint.waitFor();
+  assert.equal(await hint.locator("code").textContent(), "npm run start:desktop");
+  for (const [runtime, desktopHelper] of [["hosted", false], ["local", true]]) {
+    await page.route("**/api/capabilities", route => route.fulfill({
+      json: { apiVersion: 1, runtime, desktopHelper, sources: ["local"], defaultSource: "local" },
+    }), { times: 1 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator("#miniQuotaButton").waitFor();
+    if (desktopHelper) {
+      assert.equal(await hint.isHidden(), true);
+    } else {
+      await hint.waitFor();
+      assert.equal(await hint.locator("code").textContent(), `npm run start:desktop -- --url ${base}/`);
+      assert.ok(await hint.evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+  }
+  checks.push("Mini quota settings show the local or hosted command only for browser popups");
   assert.deepEqual(errors, []);
   checks.push("Credit hover and keyboard navigation select recorded dates and balances, including decimals, without extrapolation");
   await writeFile(path.join(output, "result.json"), JSON.stringify({ scenarioTime: now.toISOString(), synthetic: true, source, checks, errors, captures: ["desktop.png", "mobile.png", "sparse-desktop.png", "sparse-mobile.png", "credits-sparse-desktop.png", "credits-sparse-mobile.png", "bars-sparse-desktop.png", "bars-sparse-mobile.png", "bars-overview.png"] }, null, 2) + "\n");

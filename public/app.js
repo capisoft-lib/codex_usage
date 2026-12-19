@@ -265,9 +265,9 @@ for (const [language, messages] of Object.entries(CREDIT_BALANCE_I18N)) Object.a
 for (const [language, messages] of Object.entries(PROJECT_QUOTA_I18N)) Object.assign(I18N[language], messages);
 
 const MINI_QUOTA_I18N = {
-  fr: { "settings.miniQuotaTitle": "Fenêtre de quotas miniature", "settings.miniQuotaCopy": "Choisissez les limites à afficher, puis ouvrez la fenêtre compacte et déplaçable.", "settings.miniQuotaOptions": "Limites de quota visibles", "settings.showFiveHour": "Afficher l’utilisation sur 5 heures", "settings.showWeekly": "Afficher l’utilisation hebdomadaire", "settings.openMiniQuota": "Ouvrir la fenêtre de quotas", "settings.oneQuotaRequired": "Au moins une limite doit rester visible." },
-  en: { "settings.miniQuotaTitle": "Mini quota window", "settings.miniQuotaCopy": "Choose which usage limits appear, then open the compact movable window.", "settings.miniQuotaOptions": "Visible quota limits", "settings.showFiveHour": "Show 5-hour usage", "settings.showWeekly": "Show weekly usage", "settings.openMiniQuota": "Open mini quota window", "settings.oneQuotaRequired": "At least one usage limit must remain visible." },
-  de: { "settings.miniQuotaTitle": "Mini-Kontingentfenster", "settings.miniQuotaCopy": "Wählen Sie die angezeigten Nutzungslimits und öffnen Sie dann das kompakte, verschiebbare Fenster.", "settings.miniQuotaOptions": "Sichtbare Nutzungslimits", "settings.showFiveHour": "5-Stunden-Nutzung anzeigen", "settings.showWeekly": "Wöchentliche Nutzung anzeigen", "settings.openMiniQuota": "Mini-Kontingentfenster öffnen", "settings.oneQuotaRequired": "Mindestens ein Nutzungslimit muss sichtbar bleiben." },
+  fr: { "settings.miniQuotaTitle": "Fenêtre de quotas miniature", "settings.miniQuotaDesktopHint": "Pour garder la miniature au premier plan, lancez cette commande sur votre ordinateur.", "settings.miniQuotaGuide": "Guide d’installation", "settings.miniQuotaOptions": "Limites de quota visibles", "settings.showFiveHour": "Afficher l’utilisation sur 5 heures", "settings.showWeekly": "Afficher l’utilisation hebdomadaire", "settings.openMiniQuota": "Ouvrir la fenêtre de quotas", "settings.oneQuotaRequired": "Au moins une limite doit rester visible." },
+  en: { "settings.miniQuotaTitle": "Mini quota window", "settings.miniQuotaDesktopHint": "To keep the mini window on top, run this command on your computer.", "settings.miniQuotaGuide": "Setup guide", "settings.miniQuotaOptions": "Visible quota limits", "settings.showFiveHour": "Show 5-hour usage", "settings.showWeekly": "Show weekly usage", "settings.openMiniQuota": "Open mini quota window", "settings.oneQuotaRequired": "At least one usage limit must remain visible." },
+  de: { "settings.miniQuotaTitle": "Mini-Kontingentfenster", "settings.miniQuotaDesktopHint": "Mit diesem Befehl auf Ihrem Computer bleibt das Mini-Fenster im Vordergrund.", "settings.miniQuotaGuide": "Installationsanleitung", "settings.miniQuotaOptions": "Sichtbare Nutzungslimits", "settings.showFiveHour": "5-Stunden-Nutzung anzeigen", "settings.showWeekly": "Wöchentliche Nutzung anzeigen", "settings.openMiniQuota": "Mini-Kontingentfenster öffnen", "settings.oneQuotaRequired": "Mindestens ein Nutzungslimit muss sichtbar bleiben." },
 };
 for (const [language, messages] of Object.entries(MINI_QUOTA_I18N)) Object.assign(I18N[language], messages);
 
@@ -2952,6 +2952,12 @@ async function loadRuntimeCapabilities() {
 
 async function initializeDashboard() {
   await loadRuntimeCapabilities();
+  if (!runtimeCapabilities.desktopHelper) {
+    const hint = $("#miniQuotaDesktopHint");
+    if (isHostedRuntime()) hint.querySelector("code").textContent += ` -- --url ${location.origin}/`;
+    hint.hidden = false;
+    $("#miniQuotaButton").setAttribute("aria-describedby", hint.id);
+  }
   mountNotifications(state, runtimeCapabilities, t);
   applyTranslations();
   syncCustomRangeControls();
