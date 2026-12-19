@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.4 — 2026-12-19
+
+- Hover over the credit balance chart to see the nearest recorded balance and its timestamp. Use the arrow keys to step between readings, or Home and End to jump to the first and last readings.
+- Keep activity tooltips fully visible near both edges of the hourly quota and overview charts, including on narrow screens.
+
 ## 1.8.3 — 2026-12-16
 
 - Speed up Projects and Conversations over long date ranges by reusing daily usage totals. Full session history stays available.
