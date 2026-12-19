@@ -422,6 +422,8 @@ body[data-page="settings"] .periods { display: none; }
 .quota-visibility-options label { display: flex; align-items: center; gap: 9px; width: fit-content; color: var(--text); cursor: pointer; }
 .quota-visibility-options input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 #miniQuotaOptionStatus:empty { display: none; }
+#miniQuotaDesktopHint a { color: var(--accent); text-underline-offset: 3px; }
+#miniQuotaDesktopHint code { display: block; margin-top: 3px; color: var(--text); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
 .theme-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
 .theme-picker legend { margin-bottom: 12px; padding: 0; color: var(--muted); font-size: 14px; }
 .theme-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }

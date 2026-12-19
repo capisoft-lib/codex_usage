@@ -197,7 +197,7 @@ Both plain `.jsonl` sessions and Zstandard-compressed `.jsonl.zst` archives are 
 
 ## Optional mini quota window
 
-In dashboard Settings, choose the five-hour quota, weekly quota, or both, then open the compact window. It uses the selected data source, language and palette. The browser popup does not guarantee always-on-top behavior.
+In dashboard Settings, choose the five-hour quota, weekly quota, or both, then open the compact window. It uses the selected data source, language and palette. The browser popup does not guarantee always-on-top behavior. When the button opens a browser popup, Settings also shows the desktop launch command and a link to this guide. Hosted dashboards include their address in the command.
 
 For a native always-on-top window, install the **separate** desktop helper with Node.js 22.15 or newer:
 
@@ -230,12 +230,12 @@ Desktop validation: after `npm run build:ui`, run `npm test --prefix desktop` in
 
 The dashboard image runs as a non-root user with all Linux capabilities removed. Only the three required Codex sources are mounted read-only; the `.codex` root and `auth.json` are never mounted. A named volume preserves the derived snapshot and, when enabled, the reporting agent's device identity.
 
-### Build the 1.8.5 dashboard from source
+### Build the 1.8.6 dashboard from source
 
 Build the dashboard image from this checkout.
 
 ```sh
-docker build --target dashboard -t capitaine/codex-usage-dashboard:1.8.5 .
+docker build --target dashboard -t capitaine/codex-usage-dashboard:1.8.6 .
 ```
 
 ### Published dashboard image
