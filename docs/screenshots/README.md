@@ -1,6 +1,6 @@
 # Dashboard screenshots
 
-These captures show [version 1.8.3](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.3) in English with the green theme. The demo uses fictional sessions, quota readings and a sample monthly fee of $200. The clock is fixed at December 16, 2026, 12:00 UTC.
+These captures show [version 1.8.4](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.4) in English with the green theme. The demo uses fictional sessions, quota readings and a sample monthly fee of $200. The clock is fixed at December 16, 2026, 12:00 UTC.
 
 ## Costs and activity
 
@@ -12,7 +12,7 @@ These captures show [version 1.8.3](https://github.com/capisoft-lib/codex_usage/
 
 ## Weekly quota
 
-The forecast marks a target date and a Banked Reset deadline within the current week.
+The credit chart shows the balance and timestamp of a selected reading. The forecast marks a target date and a Banked Reset deadline within the current week.
 
 [![Weekly quota, hourly activity, forecasts, reset deadlines and target dates](weekly-quota.png)](weekly-quota.png)
 

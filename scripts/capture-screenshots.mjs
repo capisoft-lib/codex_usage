@@ -30,6 +30,8 @@ const data = {
   source: { mode: 'local', sessionsAvailable: true, archivedSessionsAvailable: true, sessionIndexAvailable: true },
   fiveHourQuota: { ...quota(+now - 3 * hour, +now, 32), endsAt: iso(+now + 2 * hour), resetsAt: iso(+now + 2 * hour), windowMinutes: 300 },
   weeklyQuota: { ...quota(weekStart, +now, 42), resetsAvailable: 2, resetDeadlinesObservedAt: now.toISOString(),
+    creditBalanceObservations: [9800, 9800, 9520, 9340, 9340, 8960, 8752.25, 8752.25, 8610, 8475.50]
+      .map((balance, i) => ({ observedAt: iso(weekStart + i * 12 * hour), balance })),
     resetDeadlines: [{ expiresAt: iso(+now + 36 * hour), count: 1 }, { expiresAt: iso(+now + 8 * day), count: 1 }] },
   weeklyQuotaHistory: [quota(weekStart - 7 * day, weekStart - hour, 89)], nodes: [], sessions: [], errors: [],
 };
@@ -128,6 +130,16 @@ try {
     const overflow = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, elements: [...document.querySelectorAll('body *')].filter(el => { const r = el.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).slice(0, 8).map(el => ({ tag: el.tagName, id: el.id, class: el.className, right: el.getBoundingClientRect().right })) }));
     assert.ok(overflow.scrollWidth <= overflow.width, `${name}: horizontal overflow ${JSON.stringify(overflow)}`);
     assert.doesNotMatch(await page.locator('#freshness').innerText(), /error|failed|loading/i);
+    if (name === 'weekly-quota.png') {
+      // Allow the debounced viewport resize to finish replacing the chart.
+      await page.waitForTimeout(250);
+      const creditSlider = page.locator('#quotaCreditChart [role="slider"]');
+      const plot = await creditSlider.boundingBox();
+      await creditSlider.hover({ position: { x: plot.width * 4 / 7, y: plot.height / 2 } });
+      assert.match(await creditSlider.getAttribute('aria-valuetext'), /8,610\.00 cr/);
+      await page.locator('#quotaCreditChart .quota-hover-layer.is-visible').waitFor();
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('#quotaCreditChart .quota-hover-layer')).opacity === '1');
+    }
     const png = await page.screenshot({ animations: 'disabled', fullPage });
     images.set(name, png);
     captures.push({ file: name, viewport: page.viewportSize(), fullPage, width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
@@ -153,10 +165,10 @@ try {
   const amounts = prices.map(text => Number(text.split('$')[1]));
   assert.ok(amounts.every((amount, i) => amount > 0 && (!i || amount <= amounts[i - 1])));
   await capture('conversations.png', '#conversationRows .cost-stack', true);
-  await page.setViewportSize({ width: 1920, height: 1680 });
+  await page.setViewportSize({ width: 1920, height: 1940 });
   await page.locator('[data-header-quota="weekly"]').click();
   await page.locator('#forecastGoalList li').first().waitFor();
-  await capture('weekly-quota.png', '#quotaForecastChart svg', true);
+  await capture('weekly-quota.png', '#quotaForecastChart svg');
   assert.match(await page.locator('#quotaForecastSummary').innerText(), /project|forecast|pace/i);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.locator('[data-nav-section="statistics"]').first().click();

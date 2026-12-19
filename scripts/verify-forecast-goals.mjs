@@ -17,6 +17,7 @@ const source = path.join(root, process.argv.includes("--dist") ? "dist/dashboard
 const output = process.env.QUOTA_BROWSER_QA_OUTPUT || path.join(root, ".cache/forecast-goals");
 const now = new Date("2026-10-27T20:00:00Z"), hour = 3_600_000, day = 24 * hour;
 let fixtureNow = now;
+let quotaCalls = [];
 const iso = time => new Date(time).toISOString();
 const start = Date.parse("2026-10-25T20:00:00Z");
 const quota = (from, to, percent) => ({
@@ -39,7 +40,12 @@ const server = createServer(async (request, response) => {
       let body;
       if (url.pathname === "/api/capabilities") body = { apiVersion: 1, runtime: "local", sources: ["local"], defaultSource: "local", canRefresh: true };
       else if (url.pathname === "/api/page") body = createPageData(data, url.searchParams.get("query")).finish();
-      else if (url.pathname === "/api/quota") body = url.searchParams.has("detail") ? createQuotaDetail(data, url.searchParams.get("period"), fixtureNow).finish() : quotaMetadata(data);
+      else if (url.pathname === "/api/quota" && url.searchParams.has("detail")) {
+        const detail = createQuotaDetail(data, url.searchParams.get("period"), fixtureNow);
+        for (const call of quotaCalls) detail.add(call);
+        body = detail.finish();
+      }
+      else if (url.pathname === "/api/quota") body = quotaMetadata(data);
       else if (url.pathname === "/api/usage") body = data;
       else { response.writeHead(404).end(); return; }
       response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify(body)); return;
@@ -64,10 +70,39 @@ try {
   page.on("response", response => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
   await page.clock.setFixedTime(now);
   const base = `http://127.0.0.1:${server.address().port}`;
+  async function checkBarTooltips(selector, capture) {
+    const chart = page.locator(selector);
+    const columns = chart.locator(".chart-column");
+    await columns.first().waitFor();
+    await chart.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const count = await columns.count();
+    const tip = chart.locator(".chart-tooltip");
+    const check = async column => {
+      assert.equal(await tip.textContent(), await column.getAttribute("data-tip"));
+      const box = await tip.boundingBox(), bounds = await chart.boundingBox();
+      assert.ok(box.x >= bounds.x && box.x + box.width <= bounds.x + bounds.width);
+      assert.ok(box.y >= bounds.y && box.y + box.height <= bounds.y + bounds.height);
+      assert.ok(await tip.evaluate(el => el.scrollWidth <= el.clientWidth));
+    };
+    for (const i of [0, 1, Math.floor(count / 2), count - 2, count - 1]) {
+      const column = columns.nth(i);
+      await column.hover();
+      await check(column);
+      if (i === count - 2) await chart.screenshot({ path: path.join(output, capture) });
+    }
+    await page.mouse.move(0, 0);
+    assert.equal(await tip.count(), 0);
+    await columns.first().focus();
+    await page.keyboard.press("Tab");
+    await check(columns.nth(1));
+    await columns.nth(1).blur();
+    assert.equal(await tip.count(), 0);
+  }
   await page.goto(`${base}/#quota`);
   await page.locator(".quota-projected-line").waitFor();
   const observedLine = page.locator(".quota-actual-line");
   await observedLine.waitFor({ state: "visible" });
+  assert.equal(await page.locator("#quotaCreditChart").isHidden(), true);
   assert.equal(await observedLine.evaluate(line => line.points.numberOfItems), data.weeklyQuota.observations.length);
   assert.equal(await observedLine.evaluate(line => getComputedStyle(line).strokeDasharray), "none");
   checks.push("Observed quota readings form a solid line without synthetic points");
@@ -134,12 +169,17 @@ try {
   assert.equal(await page.locator("#forecastGoalError").isVisible(), true);
   checks.push("Denied storage writes are reported and preserve existing goals");
   fixtureNow = new Date(start + 6 * day);
+  quotaCalls = [1, 2, 6, 8, 24, 25, 68, 71, 72, 131, 140, 142].map((offset, i) => {
+    const scale = offset === 142 ? 150 : 5 + (i * 37) % 100;
+    return { timestamp: iso(start + offset * hour), model: "gpt-5", serviceTier: "default",
+      usage: { inputTokens: 100000 * scale, cachedInputTokens: 80000 * scale, outputTokens: 3000 * scale, totalTokens: 103000 * scale } };
+  });
   data.weeklyQuota = {
     ...quota(start, +fixtureNow, 77),
     observations: [[4, 75], [4.1, 75], [5.8, 77], [6, 77]].map(([offset, usedPercent]) => ({
       observedAt: iso(start + offset * day), usedPercent,
     })),
-    creditBalanceObservations: [[4, 43000], [6, 41500]].map(([offset, balance]) => ({
+    creditBalanceObservations: [[4, 43000], [6, 41500.25]].map(([offset, balance]) => ({
       observedAt: iso(start + offset * day), balance,
     })),
   };
@@ -152,6 +192,8 @@ try {
     await page.setViewportSize({ width, height });
     await page.reload();
     await observedLine.waitFor({ state: "visible" });
+    await page.locator("#quotaChart .chart-column").nth(142).locator(".chart-segment").first().waitFor();
+    await checkBarTooltips("#quotaChart", "bars-" + name);
     const trace = await observedLine.evaluate(line => ({
       count: line.points.numberOfItems,
       first: line.points.getItem(0).x,
@@ -165,19 +207,63 @@ try {
     assert.match(await page.locator(".quota-endpoint-label").textContent(), /≈ 90 %/);
     const balance = page.locator("#quotaCreditChart");
     assert.match(await balance.locator("path").getAttribute("d"), /^M[\d.,]+ L[\d.,]+$/);
-    assert.equal(await balance.locator("circle").count(), 1);
+    assert.equal(await balance.locator("svg > circle").count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    const hover = page.locator(".quota-hover-target");
+    const hover = page.locator("#quotaForecastChart .quota-hover-target");
     const bounds = await hover.boundingBox();
     await hover.hover({ position: { x: bounds.width * 4.5 / 7, y: bounds.height / 2 } });
     assert.match(await hover.getAttribute("aria-valuetext"), /75 %/);
+    assert.equal(await page.locator(".quota-forecast-svg > title").count(), 0);
+    await hover.hover({ position: { x: bounds.width * 6.5 / 7, y: bounds.height / 2 } });
+    assert.match(await hover.getAttribute("aria-valuetext"), /≈ .*%/);
     await page.mouse.move(0, 0);
     const capture = width > 480 ? ".quota-forecast-panel" : "#quotaForecastChart";
     await page.locator(capture).screenshot({ path: path.join(output, name) });
+    const slider = balance.getByRole("slider");
+    const layer = balance.locator(".quota-hover-layer");
+    const area = await slider.boundingBox();
+    const hoverAt = fraction => slider.hover({ position: { x: area.width * fraction, y: area.height / 2 } });
+    await hoverAt(4.5 / 7);
+    assert.equal(await layer.getAttribute("aria-hidden"), "false");
+    assert.match(await slider.getAttribute("aria-valuetext"), /29 oct.*21:00.*43\s000,00 cr/);
+    await hoverAt(5.8 / 7);
+    assert.match(await layer.locator(".quota-hover-value").textContent(), /41\s500,25 cr/);
+    assert.match(await layer.locator(".quota-hover-date").textContent(), /31 oct.*21:00/);
+    assert.equal(await layer.locator("circle").getAttribute("cx"), await balance.locator("svg > circle").getAttribute("cx"));
+    await balance.screenshot({ path: path.join(output, "credits-" + name), animations: "disabled" });
+    await hoverAt(.98);
+    assert.equal(await layer.getAttribute("aria-hidden"), "true");
+    await hoverAt(4.5 / 7);
+    await page.mouse.move(0, 0);
+    assert.equal(await layer.getAttribute("aria-hidden"), "true");
+    await slider.focus();
+    await slider.press("End");
+    assert.match(await slider.getAttribute("aria-valuetext"), /41\s500,25 cr/);
+    await slider.press("ArrowLeft");
+    assert.match(await slider.getAttribute("aria-valuetext"), /43\s000,00 cr/);
+    await slider.press("ArrowRight");
+    assert.match(await slider.getAttribute("aria-valuetext"), /41\s500,25 cr/);
+    await slider.blur();
+    assert.equal(await layer.getAttribute("aria-hidden"), "true");
   }
   checks.push("Sparse quota and credit histories on desktop and mobile: continuous lines, one marker each, and the original 90% projection");
+  data.weeklyQuota.creditBalanceObservations = [{ observedAt: iso(+fixtureNow), balance: 0 }];
+  await page.reload();
+  const single = page.locator("#quotaCreditChart");
+  await single.locator("svg > circle").waitFor();
+  // Keep the zero marker clear of the fixed mobile navigation bar.
+  await single.evaluate(chart => chart.scrollIntoView({ block: "center", behavior: "instant" }));
+  const dot = await single.locator("svg > circle").boundingBox();
+  await page.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
+  assert.equal(await single.locator(".quota-hover-layer").getAttribute("aria-hidden"), "false");
+  assert.equal(await single.locator(".quota-hover-value").textContent(), "0,000 cr");
+  checks.push("A single zero balance is readable directly on its marker; missing history hides the chart");
+  await page.goto(`${base}/#overview`);
+  await checkBarTooltips("#costChart", "bars-overview.png");
+  checks.push("Bar tooltips stay inside both charts at the edges and center with pointer and keyboard");
   assert.deepEqual(errors, []);
-  await writeFile(path.join(output, "result.json"), JSON.stringify({ scenarioTime: now.toISOString(), synthetic: true, source, checks, errors, captures: ["desktop.png", "mobile.png", "sparse-desktop.png", "sparse-mobile.png"] }, null, 2) + "\n");
+  checks.push("Credit hover and keyboard navigation select recorded dates and balances, including decimals, without extrapolation");
+  await writeFile(path.join(output, "result.json"), JSON.stringify({ scenarioTime: now.toISOString(), synthetic: true, source, checks, errors, captures: ["desktop.png", "mobile.png", "sparse-desktop.png", "sparse-mobile.png", "credits-sparse-desktop.png", "credits-sparse-mobile.png", "bars-sparse-desktop.png", "bars-sparse-mobile.png", "bars-overview.png"] }, null, 2) + "\n");
   console.log(JSON.stringify({ passed: checks.length, checks, errors, output }, null, 2));
 } finally {
   await browser?.close();

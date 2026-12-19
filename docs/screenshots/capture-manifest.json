@@ -38,11 +38,11 @@
       "file": "weekly-quota.png",
       "viewport": {
         "width": 1920,
-        "height": 1680
+        "height": 1940
       },
-      "fullPage": true,
+      "fullPage": false,
       "width": 1920,
-      "height": 1684
+      "height": 1940
     },
     {
       "file": "statistics.png",

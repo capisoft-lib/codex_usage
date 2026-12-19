@@ -1209,15 +1209,34 @@ function renderQuotaCreditChart(quota, start, end) {
   const ticks = weeklyForecastTicks(start, end);
   const grid = [0, maximum / 2, maximum].map(value => `<g class="quota-axis-grid"><line x1="${plot.left}" x2="${plot.right}" y1="${y(value)}" y2="${y(value)}"></line><text x="${plot.left - 10}" y="${y(value) + 4}" text-anchor="end">${escapeHtml(formatCompact(value))}</text></g>`).join("");
   const dates = ticks.filter((_, index) => width > 480 || index % 2 === (ticks.length - 1) % 2).map(time => `<text x="${x(time)}" y="${height - 12}" text-anchor="middle">${escapeHtml(forecastDateLabel(time))}</text>`).join("");
-  const path = points.map((point, index) => {
-    const time = Date.parse(point.observedAt);
-    return `${index === 0 ? "M" : "L"}${x(time).toFixed(2)},${y(point.balance).toFixed(2)}`;
-  }).join(" ");
-  const dot = `<circle cx="${x(Date.parse(last.observedAt))}" cy="${y(last.balance)}" r="4"><title>${escapeHtml(`${forecastDateTimeLabel(Date.parse(last.observedAt))} · ${formatCredits(last.balance)}`)}</title></circle>`;
+  const positions = points.map(point => x(Date.parse(point.observedAt)));
+  const markerRadius = 5;
+  const path = points.map((point, index) =>
+    `${index === 0 ? "M" : "L"}${positions[index].toFixed(2)},${y(point.balance).toFixed(2)}`
+  ).join(" ");
+  const dot = `<circle cx="${positions.at(-1)}" cy="${y(last.balance)}" r="4"></circle>`;
   const delta = new Intl.NumberFormat(locale(), { signDisplay: "exceptZero", maximumFractionDigits: 2 }).format(last.balance - first.balance);
   const summary = points.length > 1 ? t("credit.change", { amount: delta, date: forecastDateLabel(Date.parse(first.observedAt)) }) : forecastDateTimeLabel(Date.parse(last.observedAt));
   chart.innerHTML = `<div class="quota-credit-heading"><h3 id="quotaCreditTitle">${escapeHtml(t("credit.chart"))}</h3><p id="quotaCreditSummary">${escapeHtml(summary)}</p></div>
-    <svg viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="quotaCreditTitle" aria-describedby="quotaCreditSummary">${grid}${dates}<path d="${path}"></path>${dot}</svg>`;
+    <svg viewBox="0 0 ${width} ${height}" role="group" aria-labelledby="quotaCreditTitle" aria-describedby="quotaCreditSummary">
+      ${grid}${dates}<path d="${path}"></path>${dot}
+      ${quotaHoverSvg(plot, t("credit.chart"), { padding: markerRadius })}
+    </svg>`;
+  bindQuotaHover(chart, plot, {
+    initial: points.length - 1, max: points.length - 1, step: 1,
+    fromX(pointerX) {
+      // Include the endpoint markers, but never extend the balance into the future.
+      if (pointerX < positions[0] - markerRadius || pointerX > positions.at(-1) + markerRadius) return null;
+      return positions.reduce((best, px, i) => Math.abs(px - pointerX) < Math.abs(positions[best] - pointerX) ? i : best, 0);
+    },
+    readingAt(index) {
+      const { observedAt, balance } = points[index];
+      return {
+        x: positions[index], y: y(balance), kind: "credit",
+        dateText: forecastDateTimeLabel(Date.parse(observedAt)), valueText: formatCredits(balance),
+      };
+    },
+  });
 }
 
 function forecastDateLabel(value) {
@@ -1267,8 +1286,7 @@ function quotaForecastSvg(forecast) {
   const observedMarker = `<line class="quota-observed-line" x1="${observedX}" y1="${plot.top}" x2="${observedX}" y2="${height - plot.bottom}"></line>
     <text class="quota-observed-label" x="${observedX + (observedNearEdge ? -7 : 7)}" y="${plot.top + 13}" text-anchor="${observedNearEdge ? "end" : "start"}">${escapeHtml(t("quota.observed"))}</text>`;
   const projectedLine = projectedPoint ? `<polyline class="quota-projected-line${dangerClass}" points="${polyline(forecast.projected)}"></polyline>` : "";
-  return `<svg class="quota-forecast-svg" data-history-source="${forecast.historySource}" viewBox="0 0 ${width} ${height}" role="group" aria-labelledby="quotaForecastSvgTitle quotaForecastSvgDescription">
-    <title id="quotaForecastSvgTitle">${escapeHtml(t("quota.forecastAria"))}</title>
+  return `<svg class="quota-forecast-svg" data-history-source="${forecast.historySource}" viewBox="0 0 ${width} ${height}" role="group" aria-label="${escapeHtml(t("quota.forecastAria"))}" aria-describedby="quotaForecastSvgDescription">
     <desc id="quotaForecastSvgDescription">${escapeHtml(description)}</desc>
     ${grid}${timeTicks}
     <line class="quota-limit-line" x1="${plot.left}" y1="${limitY}" x2="${width - plot.right}" y2="${limitY}"></line>
@@ -1283,47 +1301,33 @@ function quotaForecastSvg(forecast) {
     ${forecastGoals().markers(forecast, { x, y, top: plot.top, bottom: height - plot.bottom })}
     <text class="quota-window-label" x="${plot.left}" y="${height - 28}" text-anchor="start">${escapeHtml(t("quota.renew"))}</text>
     <text class="quota-window-label" x="${width - plot.right}" y="${height - 28}" text-anchor="end">${escapeHtml(t("quota.reset"))}</text>
-    <g class="quota-hover-layer" aria-hidden="true">
-      <line class="quota-hover-line" x1="0" y1="${plot.top}" x2="0" y2="${height - plot.bottom}"></line>
-      <circle class="quota-hover-point" cx="0" cy="0" r="5"></circle>
-      <g class="quota-hover-tooltip">
-        <rect width="210" height="62" rx="7"></rect>
-        <text class="quota-hover-date" x="10" y="17"></text>
-        <text class="quota-hover-value" x="10" y="35"></text>
-        <text class="quota-hover-history" x="10" y="52"></text>
-      </g>
-    </g>
-    <rect class="quota-hover-target" x="${plot.left}" y="${plot.top}" width="${plotWidth}" height="${plotHeight}" tabindex="0" role="slider" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${escapeHtml(t("quota.forecastAria"))}"></rect>
+    ${quotaHoverSvg({ ...plot, right: width - plot.right, bottom: height - plot.bottom }, t("quota.forecastAria"), { withHistory: true })}
   </svg>`;
 }
 
-function bindQuotaForecastHover(chart, forecast) {
-  const svg = chart.querySelector(".quota-forecast-svg");
-  const target = svg?.querySelector(".quota-hover-target");
-  const layer = svg?.querySelector(".quota-hover-layer");
-  if (!svg || !target || !layer) return;
+function quotaHoverSvg(plot, label, { withHistory = false, padding = 0 }) {
+  return `<g class="quota-hover-layer" aria-hidden="true">
+      <line class="quota-hover-line" x1="0" y1="${plot.top}" x2="0" y2="${plot.bottom}"></line>
+      <circle class="quota-hover-point" cx="0" cy="0" r="5"></circle>
+      <g class="quota-hover-tooltip">
+        <rect width="${withHistory ? 210 : 160}" height="${withHistory ? 62 : 46}" rx="7"></rect>
+        <text class="quota-hover-date" x="10" y="17"></text>
+        <text class="quota-hover-value" x="10" y="35"></text>
+        ${withHistory ? '<text class="quota-hover-history" x="10" y="52"></text>' : ""}
+      </g>
+    </g>
+    <rect class="quota-hover-target" x="${plot.left - padding}" y="${plot.top - padding}" width="${plot.right - plot.left + padding * 2}" height="${plot.bottom - plot.top + padding * 2}" tabindex="0" role="slider" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${escapeHtml(label)}"></rect>`;
+}
 
-  const plot = { left: 62, right: 22, top: 18, bottom: 42 };
-  const viewBox = svg.viewBox.baseVal;
-  const plotRight = viewBox.width - plot.right;
-  const plotBottom = viewBox.height - plot.bottom;
+function bindQuotaForecastHover(chart, forecast) {
+  const viewBox = chart.querySelector(".quota-forecast-svg").viewBox.baseVal;
+  const plot = { left: 62, right: viewBox.width - 22, top: 18, bottom: viewBox.height - 42 };
   const startTime = Date.parse(forecast.rangeStart);
   const endTime = Date.parse(forecast.rangeEnd);
   const actualEndTime = Date.parse(forecast.actual.at(-1).timestamp);
   const maximumPercent = Math.max(100, forecast.expectedFinalPercent, forecast.forecasts?.historical?.expectedFinalPercent || 0, ...forecast.actual.map((point) => point.percent));
   const yMaximum = Math.max(125, Math.ceil(maximumPercent * 1.08 / 25) * 25);
-  const line = layer.querySelector(".quota-hover-line");
-  const point = layer.querySelector(".quota-hover-point");
-  const tooltip = layer.querySelector(".quota-hover-tooltip");
-  const date = layer.querySelector(".quota-hover-date");
-  const value = layer.querySelector(".quota-hover-value");
-  const historyValue = layer.querySelector(".quota-hover-history");
-  const tooltipWidth = 210;
-  const tooltipHeight = 62;
-  let activeTime = Math.min(endTime, Math.max(startTime, Date.parse(forecast.observedAt)));
-
-  const positionAt = (timestamp) => {
-    activeTime = Math.min(endTime, Math.max(startTime, timestamp));
+  const readingAt = (activeTime) => {
     const projected = activeTime > actualEndTime && (forecast.projected.length > 0 || forecast.forecasts?.historical);
     const series = projected ? (forecast.projected.length ? forecast.projected : forecast.forecasts.historical.projected) : forecast.actual;
     const firstReading = Date.parse(forecast.actual[0].timestamp);
@@ -1332,18 +1336,11 @@ function bindQuotaForecastHover(chart, forecast) {
       : null;
     const displayTime = sample ? Date.parse(sample.timestamp) : activeTime;
     const percent = projected ? interpolateForecastPercent(series, activeTime, { clamp: false }) : sample?.percent;
-    if (!Number.isFinite(percent)) {
-      layer.classList.remove("is-visible");
-      layer.setAttribute("aria-hidden", "true");
-      target.setAttribute("aria-valuenow", Math.round((activeTime - startTime) / (endTime - startTime) * 100));
-      target.setAttribute("aria-valuetext", `${forecastDateTimeLabel(activeTime)} · ${t("dated.unknown")}`);
-      return;
-    }
+    if (!Number.isFinite(percent)) return { dateText: forecastDateTimeLabel(activeTime), valueText: t("dated.unknown") };
 
     const ratio = (displayTime - startTime) / (endTime - startTime);
-    const x = plot.left + ratio * (plotRight - plot.left);
-    const y = plot.top + (1 - percent / yMaximum) * (plotBottom - plot.top);
-    const safeY = Math.min(plotBottom, Math.max(plot.top, y));
+    const x = plot.left + ratio * (plot.right - plot.left);
+    const y = plot.top + (1 - percent / yMaximum) * (plot.bottom - plot.top);
     const isOver = percent > 100;
     const kind = projected ? "projected" : "actual";
     const label = t(projected ? (forecast.projected.length ? "quota.currentPace" : "quota.historyPace") : "dated.measuredHistory");
@@ -1351,6 +1348,45 @@ function bindQuotaForecastHover(chart, forecast) {
     const historicalPercent = projected && forecast.projected.length && forecast.forecasts?.historical ? interpolateForecastPercent(forecast.forecasts.historical.projected, activeTime, { clamp: false }) : null;
     const valueText = `${label} · ${projected ? `≈ ${forecastPercent(percent)}` : reportedQuotaPercent(percent)} %`;
     const historyText = historicalPercent === null ? "" : `${t("quota.historyPace")} · ≈ ${forecastPercent(historicalPercent)} %`;
+    return { x, y, isOver, kind, dateText, valueText, historyText };
+  };
+  bindQuotaHover(chart, plot, {
+    initial: Date.parse(forecast.observedAt), min: startTime, max: endTime, step: (endTime - startTime) / (7 * 24),
+    fromX: x => startTime + (x - plot.left) / (plot.right - plot.left) * (endTime - startTime),
+    readingAt,
+  });
+}
+
+function bindQuotaHover(chart, plot, { initial, min = 0, max, step, fromX, readingAt }) {
+  const svg = chart.querySelector("svg");
+  const target = svg.querySelector(".quota-hover-target");
+  const layer = svg.querySelector(".quota-hover-layer");
+  const { right: plotRight, bottom: plotBottom } = plot;
+  const line = layer.querySelector(".quota-hover-line");
+  const point = layer.querySelector(".quota-hover-point");
+  const tooltip = layer.querySelector(".quota-hover-tooltip");
+  const date = layer.querySelector(".quota-hover-date");
+  const value = layer.querySelector(".quota-hover-value");
+  const historyValue = layer.querySelector(".quota-hover-history");
+  const box = tooltip.querySelector("rect");
+  const tooltipWidth = box.width.baseVal.value;
+  const tooltipHeight = box.height.baseVal.value;
+  let active = initial;
+
+  const hide = () => {
+    layer.classList.remove("is-visible");
+    layer.setAttribute("aria-hidden", "true");
+  };
+
+  const positionAt = (position) => {
+    if (position === null) return hide();
+    active = Math.min(max, Math.max(min, position));
+    const { x, y, kind, isOver, dateText, valueText, historyText } = readingAt(active);
+    const ratio = Number.isFinite(x) ? (x - plot.left) / (plotRight - plot.left) : (active - min) / (max - min);
+    target.setAttribute("aria-valuenow", Math.round(ratio * 100));
+    target.setAttribute("aria-valuetext", `${dateText} · ${valueText}${historyText ? ` · ${historyText}` : ""}`);
+    if (!Number.isFinite(x)) return hide();
+    const safeY = Math.min(plotBottom, Math.max(plot.top, y));
     let tooltipX = x + 12;
     if (tooltipX + tooltipWidth > plotRight) tooltipX = x - tooltipWidth - 12;
     tooltipX = Math.min(plotRight - tooltipWidth, Math.max(plot.left, tooltipX));
@@ -1366,12 +1402,10 @@ function bindQuotaForecastHover(chart, forecast) {
     tooltip.setAttribute("transform", `translate(${tooltipX} ${tooltipY})`);
     date.textContent = dateText;
     value.textContent = valueText;
-    historyValue.textContent = historyText;
+    if (historyValue) historyValue.textContent = historyText;
     value.setAttribute("class", `quota-hover-value is-${kind}${isOver ? " is-over" : ""}`);
     layer.classList.add("is-visible");
     layer.setAttribute("aria-hidden", "false");
-    target.setAttribute("aria-valuenow", Math.round(ratio * 100));
-    target.setAttribute("aria-valuetext", `${dateText} · ${valueText}${historyText ? ` · ${historyText}` : ""}`);
   };
 
   const positionFromPointer = (event) => {
@@ -1381,13 +1415,7 @@ function bindQuotaForecastHover(chart, forecast) {
     const matrix = svg.getScreenCTM();
     if (!matrix) return;
     const svgPoint = screenPoint.matrixTransform(matrix.inverse());
-    const ratio = (Math.min(plotRight, Math.max(plot.left, svgPoint.x)) - plot.left) / (plotRight - plot.left);
-    positionAt(startTime + ratio * (endTime - startTime));
-  };
-
-  const hide = () => {
-    layer.classList.remove("is-visible");
-    layer.setAttribute("aria-hidden", "true");
+    positionAt(fromX(svgPoint.x));
   };
 
   target.addEventListener("pointerenter", positionFromPointer);
@@ -1395,17 +1423,16 @@ function bindQuotaForecastHover(chart, forecast) {
   target.addEventListener("pointerleave", () => {
     if (document.activeElement !== target) hide();
   });
-  target.addEventListener("focus", () => positionAt(activeTime));
+  target.addEventListener("focus", () => positionAt(active));
   target.addEventListener("blur", hide);
   target.addEventListener("keydown", (event) => {
-    const step = (endTime - startTime) / (7 * 24);
-    if (event.key === "Home") activeTime = startTime;
-    else if (event.key === "End") activeTime = endTime;
-    else if (event.key === "ArrowLeft") activeTime -= step;
-    else if (event.key === "ArrowRight") activeTime += step;
+    if (event.key === "Home") active = min;
+    else if (event.key === "End") active = max;
+    else if (event.key === "ArrowLeft") active -= step;
+    else if (event.key === "ArrowRight") active += step;
     else return;
     event.preventDefault();
-    positionAt(activeTime);
+    positionAt(active);
   });
 }
 
@@ -1765,6 +1792,35 @@ function renderCostChart(calls, target = "#costChart", period = state.period) {
       renderCostChart(calls, target, period);
     }
   });
+}
+
+function bindChartTooltip(host) {
+  const tooltip = document.createElement("span");
+  tooltip.className = "chart-tooltip";
+  tooltip.setAttribute("aria-hidden", "true");
+  const place = () => {
+    if (!tooltip.isConnected) return;
+    tooltip.removeAttribute("data-edge");
+    const bounds = host.getBoundingClientRect();
+    const box = tooltip.getBoundingClientRect();
+    if (box.left < bounds.left + 8) tooltip.dataset.edge = "left";
+    else if (box.right > bounds.right - 8) tooltip.dataset.edge = "right";
+  };
+  const show = ({ target }) => {
+    if (!target.matches(".chart-column")) return;
+    tooltip.textContent = target.dataset.tip;
+    target.append(tooltip);
+    place();
+  };
+  const hide = ({ target }) => {
+    if (tooltip.parentElement === target && !target.matches(":focus-visible, :hover")) tooltip.remove();
+  };
+  // Capture events on the chart so replacing its columns never duplicates listeners.
+  host.addEventListener("pointerenter", show, true);
+  host.addEventListener("pointerleave", hide, true);
+  host.addEventListener("focusin", show);
+  host.addEventListener("focusout", hide);
+  new ResizeObserver(place).observe(host);
 }
 
 function chartZoomContext(zoom) {
@@ -2906,6 +2962,7 @@ async function initializeDashboard() {
   if (runtimeCapabilities.runtime !== "hosted") maybeOpenAnnualRecap();
 }
 
+$$(".cost-chart").forEach(bindChartTooltip);
 initializeSettingsTabs();
 initializePwa();
 void initializeDashboard();
