@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.5 — 2026-12-19
+
+- Update the optional desktop helper to Electron 45.8.2 and Playwright 1.66.1.
+- Update the Sites hub to React 19.3.1, Vite 8.4.4 and Vinext 1.4.9. Test sign-in and dashboard redirects in Miniflare.
+- Update Wrangler to 4.176.0. Building or testing the Sites hub or Mesh ingress now requires Node.js 22.19 or newer. The local dashboard and collector still support Node.js 22.15.
+- Keep the existing subscription cost calculation based on tokens recorded in each billing cycle.
+
 ## 1.8.4 — 2026-12-19
 
 - Hover over the credit balance chart to see the nearest recorded balance and its timestamp. Use the arrow keys to step between readings, or Home and End to jump to the first and last readings.

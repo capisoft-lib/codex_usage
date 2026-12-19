@@ -1,31 +1,30 @@
 import { DASHBOARD_ASSETS } from "../../scripts/dashboard-assets.mjs";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import test from "node:test";
 
-async function render(headers = {}) {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
-
-  return worker.fetch(
-    new Request("http://localhost/", {
-      headers: { accept: "text/html", ...headers },
-    }),
-    {
-      ASSETS: {
-        fetch: async () => new Response("Not found", { status: 404 }),
-      },
-    },
-    {
-      waitUntil() {},
-      passThroughOnException() {},
-    },
-  );
+async function render(t, headers = {}) {
+  const root = fileURLToPath(new URL("../dist/server/", import.meta.url));
+  const files = ["index.js", ...(await readdir(root, { recursive: true }))]
+    .filter((name, index) => index === 0 || (name !== "index.js" && name.endsWith(".js")));
+  const worker = new Miniflare(convertV4MiniflareOptions({
+    modulesRoot: root,
+    modules: files.map(name => ({ type: "ESModule", path: root + name })),
+    compatibilityDate: "2026-12-10",
+    compatibilityFlags: ["nodejs_compat"],
+    serviceBindings: { ASSETS: () => new Response("Not found", { status: 404 }) },
+  }));
+  t.after(() => worker.dispose());
+  return worker.dispatchFetch("http://localhost/", {
+    redirect: "manual",
+    headers: { accept: "text/html", ...headers },
+  });
 }
 
-test("renders the private ChatGPT sign-in boundary", async () => {
-  const response = await render();
+test("renders the private ChatGPT sign-in boundary", async t => {
+  const response = await render(t);
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
@@ -36,8 +35,8 @@ test("renders the private ChatGPT sign-in boundary", async () => {
   assert.doesNotMatch(html, /PC Bureau|Portable|124,82/);
 });
 
-test("redirects an authenticated owner to the shared dashboard", async () => {
-  const response = await render({
+test("redirects an authenticated owner to the shared dashboard", async t => {
+  const response = await render(t, {
     "oai-authenticated-user-id": "owner-test",
     "oai-authenticated-user-email": "owner@example.test",
   });

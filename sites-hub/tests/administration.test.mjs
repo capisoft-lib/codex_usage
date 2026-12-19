@@ -167,7 +167,7 @@ test("copying an association command checks server consumption before writing th
   let active = false;
   const context = {
     enrollment: { code: "fixture", expiresAt: new Date(Date.now() + 60000).toISOString(), hubUrl: "https://example.test" },
-    mountedController: { current: null },
+    mountedControllerRef: { current: null },
     enrollmentActive: async () => active,
     setCopied() {}, setEnrollment: value => cleared.push(value), setError: value => errors.push(value),
     navigator: { clipboard: { writeText: async value => writes.push(value) } },

@@ -6,7 +6,7 @@
 
 Local Usage turns the Codex session metadata stored on your computer into a fast, privacy-conscious usage dashboard. It can run entirely on one machine, or several machines can send signed, minimized usage snapshots to an optional central dashboard.
 
-[**Stable release 1.8.4**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.4) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
+[**Stable release 1.8.5**](https://github.com/capisoft-lib/codex_usage/releases/tag/v1.8.5) · [Docker Hub tags](https://hub.docker.com/r/capitaine/codex-usage-dashboard/tags) · [Source code](https://github.com/capisoft-lib/codex_usage) · [AGPL-3.0-or-later](https://github.com/capisoft-lib/codex_usage/blob/main/LICENSE) · [Changelog](https://github.com/capisoft-lib/codex_usage/blob/main/CHANGELOG.md) · [CI status](https://github.com/capisoft-lib/codex_usage/actions/workflows/ci.yml)
 
 ## Donate
 
@@ -24,7 +24,14 @@ If you like this project and want to support its ongoing development, you can [b
 - estimated subscription costs by project and conversation
 - nine interface languages.
 
-## New in 1.8.4
+## New in 1.8.5
+
+- Update the optional desktop helper to Electron 45.8.2 and Playwright 1.66.1.
+- Update the Sites hub to React 19.3.1, Vite 8.4.4 and Vinext 1.4.9. Test sign-in and dashboard redirects in Miniflare.
+- Update Wrangler to 4.176.0. Building or testing the Sites hub or Mesh ingress now requires Node.js 22.19 or newer. The local dashboard and collector still support Node.js 22.15.
+- Keep the existing subscription cost calculation based on tokens recorded in each billing cycle.
+
+## Included from 1.8.4
 
 - Hover over the credit balance chart to see the nearest recorded balance and its timestamp. Use the arrow keys to step between readings, or Home and End to jump to the first and last readings.
 - Keep activity tooltips fully visible near both edges of the hourly quota and overview charts, including on narrow screens.
@@ -104,21 +111,21 @@ Restore historical usage from Codex's compressed `.jsonl.zst` archives without e
 
 The public image supports Linux AMD64 and ARM64 and runs as a non-root user:
 
-Use `1.8.4` or `latest` for the dashboard and `1.8.4-agent` or `agent` for the headless collector. The `1.8.3` and `1.8.3-agent` tags are available for rollback.
+Use `1.8.5` or `latest` for the dashboard and `1.8.5-agent` or `agent` for the headless collector. The `1.8.4` and `1.8.4-agent` tags are available for rollback.
 
 ```text
-capitaine/codex-usage-dashboard:1.8.4
+capitaine/codex-usage-dashboard:1.8.5
 ```
 
 ```bash
-docker pull capitaine/codex-usage-dashboard:1.8.4
+docker pull capitaine/codex-usage-dashboard:1.8.5
 docker compose up -d
 ```
 
 Inspect the published multi-platform manifest and digest:
 
 ```text
-docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.8.4
+docker buildx imagetools inspect capitaine/codex-usage-dashboard:1.8.5
 ```
 
 The published manifests include SBOM and provenance attestations. See the [full README](https://github.com/capisoft-lib/codex_usage#readme) for scoped read-only mounts, PowerShell/macOS/Linux commands, Compose configuration, and hardened deployment examples.

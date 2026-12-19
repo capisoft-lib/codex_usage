@@ -32,7 +32,7 @@ Reporting machines receive only:
 
 ## Validate locally
 
-Requires Node.js 22.13 or newer:
+Requires Node.js 22.19 or newer:
 
 ```bash
 cd mesh-ingress

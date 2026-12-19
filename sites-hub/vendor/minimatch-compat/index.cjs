@@ -1,4 +1,4 @@
-// ESLint 9 and its plugins still require minimatch's callable v3 interface.
+// Legacy ESLint consumers require minimatch's callable v3 interface.
 // Upstream v11's function retains that interface and its attached helpers.
 const core = require('minimatch-core');
 module.exports = Object.assign(core.minimatch, core);
